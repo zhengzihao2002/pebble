@@ -673,6 +673,6 @@ html[data-pb-profile-color="violet"] .pebble-root .pb-profile-avatar, .pebble-ro
   /* Narrow: original above, new text below a down arrow, each on the full
      width. Side by side left the new text squeezed into a sliver. */
   .pebble-root .pb-fr-diff { flex-direction: column; align-items: flex-start; gap: 0.2rem; }
-  .pebble-root .pb-fr-diff > svg { transform: rotate(90deg); margin-left: 0.1rem; }
+  .pebble-root .pb-fr-diff > svg { transform: rotate(90deg); align-self: center; }
   .pebble-root .pb-fr-before, .pebble-root .pb-fr-after { flex: none; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 }
