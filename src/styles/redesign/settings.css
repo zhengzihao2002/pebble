@@ -526,6 +526,30 @@
 .pebble-root .pb-settings-jump-btn.is-active { background-color: var(--pine); color: var(--paper); font-weight: 600; }
 .pebble-root .pb-settings-jump-btn:focus-visible { outline: 2px solid var(--pine); outline-offset: 1px; }
 
+/* After the base rules above, so these win over their max-width and padding. */
+@container content (max-width: 843.98px) {
+  /* The scrolling ROW reaches the page's left and right edges too, not only
+     the surface behind it: otherwise a label or the pill scrolled to either
+     end is cut off where the old, narrower row ended, short of the screen
+     edge. The list's own padding gives the bleed back, so at rest every label
+     sits exactly where it did. Not stuck, the row is clipped back to the
+     rounded surface (so words do not spill out of it); stuck, to the full
+     width with the surface's rounded bottom. */
+  .pebble-root .pb-settings-jump-scroll {
+    max-width: none;
+    margin-inline: calc(-1 * var(--pb-sticky-bleed-left, 0px)) calc(-1 * var(--pb-sticky-bleed-right, 0px));
+    clip-path: inset(0 var(--pb-sticky-bleed-right, 0px) 0 var(--pb-sticky-bleed-left, 0px) round 1.4rem);
+    transition: clip-path var(--pb-jump-ease);
+  }
+  .pebble-root .pb-settings-jump[data-stuck="true"] .pb-settings-jump-scroll { clip-path: inset(0 0 0 0 round 0 0 1.2rem 1.2rem); }
+  .pebble-root .pb-settings-jump-list {
+    padding-inline: calc(3px + var(--pb-sticky-bleed-left, 0px)) calc(3px + var(--pb-sticky-bleed-right, 0px));
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .pebble-root .pb-settings-jump-scroll { transition: none; }
+  }
+}
+
 /* ---------- Adjust a balance ----------
    A stepped flow that fills the card at every width: which account | how
    much, then a note, then an action row with the preview beside the primary

@@ -93,8 +93,14 @@ export function SettingsJumpBar({ items, label, activeId, onSelect }: SettingsJu
 
     const bounds = row.getBoundingClientRect();
     const item = active.getBoundingClientRect();
-    const start = bounds.left + row.clientLeft;
-    const end = start + row.clientWidth;
+    // The row reaches the screen edges (negative margins, see settings.css),
+    // but the surface it sits on is narrower until the bar is stuck: keep the
+    // pill inside the SURFACE, 3px from its ends.
+    const style = getComputedStyle(row);
+    const bleedLeft = Math.max(0, -(parseFloat(style.marginLeft) || 0));
+    const bleedRight = Math.max(0, -(parseFloat(style.marginRight) || 0));
+    const start = bounds.left + row.clientLeft + bleedLeft;
+    const end = bounds.left + row.clientLeft + row.clientWidth - bleedRight;
     const inset = 3;
     let delta = 0;
     if (item.left < start + inset) delta = item.left - start - inset;
