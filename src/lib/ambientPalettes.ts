@@ -6,28 +6,44 @@
  * nothing here adds a field. A "preset" or a "harmony" just fills that list,
  * and the studio works out which one is showing by comparing the list.
  */
-import { AMBIENT_MAX_BALLS } from './ambientSettings';
+import { AMBIENT_MAX_BALLS, type AmbientRoute } from './ambientSettings';
 
 export const AMBIENT_PRESET_IDS = ['aurora', 'goldenHour', 'deepTide', 'mossMist', 'velvetDusk', 'cottonSky', 'quietHarbor'] as const;
 export type AmbientPresetId = typeof AMBIENT_PRESET_IDS[number];
 
-export interface AmbientPreset {
-  /** How many lights this look uses: part of the look, not left to chance. */
+/** The movement part of a look: everything except the colours. */
+export interface AmbientMotionLook {
+  route: AmbientRoute;
+  speed: number;
+  frost: number;
   count: number;
+}
+
+export interface AmbientPreset extends AmbientMotionLook {
   /** Six colours, in ball order; only the first `count` are shown. */
   colours: readonly string[];
 }
 
-/** Names and one-line descriptions live in the dictionary (ambientBackground.presets). */
+/**
+ * Theme, Presets and Match are complete looks: the route, speed, frost and
+ * number of lights are chosen for you, never left to the user. Only Custom
+ * exposes them. Names and one-line descriptions live in the dictionary
+ * (ambientBackground.presets).
+ */
 export const AMBIENT_PRESETS: Record<AmbientPresetId, AmbientPreset> = {
-  aurora: { count: 4, colours: ['#3fb68b', '#4f8fe0', '#8a6fe0', '#36c2c9', '#6fd18a', '#5b7be0'] },
-  goldenHour: { count: 3, colours: ['#f2884b', '#e8556d', '#f2b84b', '#c04d9a', '#f06a5f', '#f5a25d'] },
-  deepTide: { count: 4, colours: ['#2f8fd8', '#26b7c9', '#3f6fd8', '#5ad0d6', '#2a62b5', '#7fb5ef'] },
-  mossMist: { count: 3, colours: ['#3f9a62', '#7ab648', '#2f7f6f', '#a3c85a', '#4d8f4a', '#66b896'] },
-  velvetDusk: { count: 5, colours: ['#b8478f', '#8a4fd0', '#e0568f', '#6a5acd', '#d070c0', '#a04080'] },
-  cottonSky: { count: 6, colours: ['#ff8fb1', '#8fd0ff', '#ffd98f', '#b49bff', '#8fffcf', '#ffb38f'] },
-  quietHarbor: { count: 2, colours: ['#6b7a99', '#8fa0bf', '#55657f', '#a6b4cc', '#7a8aa6', '#94a3bd'] },
+  aurora: { route: 'sweep', speed: 0.75, frost: 60, count: 4, colours: ['#3fb68b', '#4f8fe0', '#8a6fe0', '#36c2c9', '#6fd18a', '#5b7be0'] },
+  goldenHour: { route: 'orbit', speed: 0.75, frost: 55, count: 3, colours: ['#f2884b', '#e8556d', '#f2b84b', '#c04d9a', '#f06a5f', '#f5a25d'] },
+  deepTide: { route: 'weave', speed: 1, frost: 60, count: 4, colours: ['#2f8fd8', '#26b7c9', '#3f6fd8', '#5ad0d6', '#2a62b5', '#7fb5ef'] },
+  mossMist: { route: 'default', speed: 0.75, frost: 50, count: 3, colours: ['#3f9a62', '#7ab648', '#2f7f6f', '#a3c85a', '#4d8f4a', '#66b896'] },
+  velvetDusk: { route: 'orbit', speed: 1.25, frost: 45, count: 5, colours: ['#b8478f', '#8a4fd0', '#e0568f', '#6a5acd', '#d070c0', '#a04080'] },
+  cottonSky: { route: 'default', speed: 1, frost: 70, count: 6, colours: ['#ff8fb1', '#8fd0ff', '#ffd98f', '#b49bff', '#8fffcf', '#ffb38f'] },
+  quietHarbor: { route: 'sweep', speed: 0.5, frost: 65, count: 2, colours: ['#6b7a99', '#8fa0bf', '#55657f', '#a6b4cc', '#7a8aa6', '#94a3bd'] },
 };
+
+/** Theme lights: the original look. */
+export const AMBIENT_THEME_LOOK: AmbientMotionLook = { route: 'default', speed: 1, frost: 50, count: 3 };
+/** Match: one fixed, calm look for any colour the user picks. */
+export const AMBIENT_MATCH_LOOK: AmbientMotionLook = { route: 'default', speed: 1, frost: 55, count: 4 };
 
 export const AMBIENT_HARMONIES = ['analogous', 'complementary', 'triad'] as const;
 export type AmbientHarmony = typeof AMBIENT_HARMONIES[number];
@@ -85,7 +101,10 @@ export function randomBase(random: () => number = Math.random): string {
 const same = (a: readonly (string | null)[], b: readonly string[]) =>
   b.every((colour, i) => (a[i] ?? '').toLowerCase() === colour.toLowerCase());
 
-/** Which preset the stored count and colours are exactly, if any. */
-export function matchingPreset(count: number, colours: readonly (string | null)[]): AmbientPresetId | null {
-  return AMBIENT_PRESET_IDS.find(id => AMBIENT_PRESETS[id].count === count && same(colours, AMBIENT_PRESETS[id].colours)) ?? null;
+export const hasLook = (settings: AmbientMotionLook, look: AmbientMotionLook) =>
+  settings.route === look.route && settings.speed === look.speed && settings.frost === look.frost && settings.count === look.count;
+
+/** Which preset the stored settings are exactly, if any (movement and colours). */
+export function matchingPreset(settings: AmbientMotionLook & { colours: readonly (string | null)[] }): AmbientPresetId | null {
+  return AMBIENT_PRESET_IDS.find(id => hasLook(settings, AMBIENT_PRESETS[id]) && same(settings.colours, AMBIENT_PRESETS[id].colours)) ?? null;
 }

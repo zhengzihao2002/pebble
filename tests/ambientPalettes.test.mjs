@@ -5,18 +5,37 @@ const source = buildSync({entryPoints:['src/lib/ambientPalettes.ts'],bundle:true
 const lib = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
 const HEX = /^#[0-9a-f]{6}$/;
 
-test('every preset has six valid, distinct colours and is recognised', () => {
+test('every preset is a complete look and is recognised only when exactly applied', () => {
+  const routes = ['default', 'orbit', 'weave', 'sweep'];
   for (const id of lib.AMBIENT_PRESET_IDS) {
-    const { count, colours } = lib.AMBIENT_PRESETS[id];
-    assert.ok(Number.isInteger(count) && count >= 1 && count <= 6, id);
-    assert.equal(colours.length, 6, id);
-    assert.ok(colours.every(c => HEX.test(c)), id);
-    assert.equal(new Set(colours).size, 6, id);
-    assert.equal(lib.matchingPreset(count, colours), id);
-    assert.equal(lib.matchingPreset(count === 6 ? 5 : count + 1, colours), null, 'a different ball count is no longer the preset');
+    const preset = lib.AMBIENT_PRESETS[id];
+    assert.ok(Number.isInteger(preset.count) && preset.count >= 1 && preset.count <= 6, id);
+    assert.ok(routes.includes(preset.route), id);
+    assert.ok(preset.speed >= 0.25 && preset.speed <= 3, id);
+    assert.ok(preset.frost >= 0 && preset.frost <= 100, id);
+    assert.equal(preset.colours.length, 6, id);
+    assert.ok(preset.colours.every(c => HEX.test(c)), id);
+    assert.equal(new Set(preset.colours).size, 6, id);
+    const applied = { route: preset.route, speed: preset.speed, frost: preset.frost, count: preset.count, colours: [...preset.colours] };
+    assert.equal(lib.matchingPreset(applied), id);
+    // Changing any one part of the look makes it no longer that preset.
+    assert.equal(lib.matchingPreset({ ...applied, count: preset.count === 6 ? 5 : preset.count + 1 }), null, 'count');
+    assert.equal(lib.matchingPreset({ ...applied, speed: preset.speed + 0.25 }), null, 'speed');
+    assert.equal(lib.matchingPreset({ ...applied, frost: preset.frost + 5 }), null, 'frost');
+    assert.equal(lib.matchingPreset({ ...applied, route: routes.find(r => r !== preset.route) }), null, 'route');
+    assert.equal(lib.matchingPreset({ ...applied, colours: ['#000000', ...preset.colours.slice(1)] }), null, 'colours');
   }
-  assert.equal(lib.matchingPreset(3, [null, null, null, null, null, null]), null);
-  assert.equal(lib.matchingPreset(4, ['#000000', ...lib.AMBIENT_PRESETS.aurora.colours.slice(1)]), null);
+  assert.equal(lib.matchingPreset({ ...lib.AMBIENT_THEME_LOOK, colours: [null, null, null, null, null, null] }), null);
+});
+
+test('the theme and match looks are fixed and valid; hasLook compares all four parts', () => {
+  for (const look of [lib.AMBIENT_THEME_LOOK, lib.AMBIENT_MATCH_LOOK]) {
+    assert.ok(look.count >= 1 && look.count <= 6 && look.speed > 0 && look.frost >= 0 && look.frost <= 100);
+  }
+  assert.deepEqual(lib.AMBIENT_THEME_LOOK, { route: 'default', speed: 1, frost: 50, count: 3 }, 'the original look');
+  assert.equal(lib.hasLook(lib.AMBIENT_THEME_LOOK, lib.AMBIENT_THEME_LOOK), true);
+  assert.equal(lib.hasLook({ ...lib.AMBIENT_THEME_LOOK, frost: 55 }, lib.AMBIENT_THEME_LOOK), false);
+  assert.equal(lib.hasLook(lib.AMBIENT_MATCH_LOOK, lib.AMBIENT_THEME_LOOK), false);
 });
 
 test('hex and hsl convert both ways', () => {
