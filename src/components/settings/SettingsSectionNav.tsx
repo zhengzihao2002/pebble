@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
+import { useStickyExpansion } from '@/components/shared/useStickyExpansion';
 import { useNavGlass } from '@/components/layout/useNavGlass';
 import { useSectionJump } from './useSectionJump';
 
@@ -81,7 +82,8 @@ interface SettingsJumpBarProps {
  * section jumped to clears both the header and this bar (scroll-margin-top).
  */
 export function SettingsJumpBar({ items, label, activeId, onSelect }: SettingsJumpBarProps) {
-  const ref = useRef<HTMLElement>(null);
+  // `stuck`: the bar has met the header; it then widens to the page edges.
+  const { ref, stuck } = useStickyExpansion<HTMLElement>();
   const { ref: glassRef, indicatorRef } = useNavGlass<HTMLDivElement>(activeId);
 
   useEffect(() => {
@@ -113,10 +115,10 @@ export function SettingsJumpBar({ items, label, activeId, onSelect }: SettingsJu
     const ro = new ResizeObserver(publish);
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
+  }, [ref]);
 
   return (
-    <nav ref={ref} className="pb-settings-jump" aria-label={label}>
+    <nav ref={ref} className="pb-settings-jump" data-stuck={stuck} aria-label={label}>
       <div ref={glassRef} className="pb-nav-glass-host pb-settings-glass pb-settings-jump-scroll">
         <span ref={indicatorRef} className="pb-nav-glass-indicator" aria-hidden="true" />
       <ul className="pb-settings-jump-list">
