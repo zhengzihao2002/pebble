@@ -431,15 +431,31 @@
 }
 @container content (max-width: 843.98px) {
   /* Met the header: widen to the page's left and right edges (the bleed
-     comes from useStickyExpansion), square off the top, round the bottom. */
-  .pebble-root .pb-settings-jump { transition: margin-inline .32s var(--pb-ease-out, ease-out); }
+     comes from useStickyExpansion), square off the top, round the bottom.
+     Everything that changes does so together over the same 0.45 s - the
+     width, the corners, the rim and the shadow - so it reads as one
+     movement, not a snap. */
+  .pebble-root .pb-settings-jump {
+    --pb-jump-ease: .45s cubic-bezier(.22, 1, .36, 1);
+    transition: margin-inline var(--pb-jump-ease);
+  }
   .pebble-root .pb-settings-jump[data-stuck="true"] {
     margin-inline: calc(-1 * var(--pb-sticky-bleed-left, 0px)) calc(-1 * var(--pb-sticky-bleed-right, 0px));
   }
-  .pebble-root .pb-settings-jump-scroll { transition: border-radius .32s var(--pb-ease-out, ease-out); }
+  .pebble-root .pb-settings-jump-scroll {
+    transition: border-radius var(--pb-jump-ease), border-color var(--pb-jump-ease), box-shadow var(--pb-jump-ease);
+  }
+  .pebble-root .pb-settings-jump::before { transition: border-radius var(--pb-jump-ease); }
   .pebble-root .pb-settings-jump[data-stuck="true"] .pb-settings-jump-scroll,
   .pebble-root .pb-settings-jump[data-stuck="true"]::before { border-radius: 0 0 1.2rem 1.2rem; }
-  .pebble-root .pb-settings-jump[data-stuck="true"] .pb-settings-jump-scroll { border-top-color: transparent; border-inline-color: transparent; }
+  .pebble-root .pb-settings-jump[data-stuck="true"] .pb-settings-jump-scroll {
+    border-top-color: transparent; border-inline-color: transparent;
+    box-shadow: 0 1px 0 color-mix(in srgb, var(--pine) 15%, transparent),
+      0 12px 24px -12px color-mix(in srgb, var(--ink) 35%, transparent);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .pebble-root .pb-settings-jump, .pebble-root .pb-settings-jump-scroll, .pebble-root .pb-settings-jump::before { transition: none; }
+  }
   .pebble-root .pb-settings-jump::before {
     content: ''; position: absolute; inset: 0.4rem 0; z-index: -1; pointer-events: none; border-radius: 1.4rem;
     background-color: color-mix(in srgb, var(--mist) 55%, transparent);
@@ -453,6 +469,7 @@
 }
 .pebble-root .pb-settings-jump-list > li { flex: 1 0 auto; display: flex; }
 .pebble-root .pb-settings-jump-btn {
+  position: relative; z-index: 1; /* above the sliding glass pill (a positioned layer), so the word is never covered */
   flex: 1; min-width: 0; min-height: 36px; padding: 0.35rem 0.5rem; border: 0; border-radius: 999px;
   background-color: transparent; color: var(--ink-soft); font: inherit; font-size: 0.8rem; font-weight: 500; white-space: nowrap;
   transition: background-color var(--pb-dur-std, 220ms) var(--pb-ease-out), color var(--pb-dur-std, 220ms) var(--pb-ease-out);
