@@ -15,14 +15,14 @@ function fixture(user='one',width=390){
 }
 test('a new runtime restores numeric bottom bar geometry from localStorage',()=>{
  storage.clear();const first=fixture();first.tools.capture(first.nav);
- const raw=storage.get('pebble-bottom-nav:v1:one');assert(raw);assert(!raw.includes('innerHTML'));
+ const raw=storage.get('pebble-bottom-nav:v2:one');assert(raw);assert(!raw.includes('innerHTML'));
  const next=fixture();next.tools.restore(next.nav);assert.equal(next.nav.style.minHeight,'82px');assert.equal(next.indicator.style.width,'74px');assert.equal(next.nav.dataset.pbNavRestored,'true');
  const other=fixture('two');other.tools.restore(other.nav);assert.equal(other.nav.dataset.pbNavRestored,undefined);
  const wider=fixture('one',430);wider.tools.restore(wider.nav);assert.equal(wider.nav.dataset.pbNavRestored,undefined);
  next.html.lang='zh-CN';delete next.nav.dataset.pbNavRestored;next.tools.restore(next.nav);assert.equal(next.nav.dataset.pbNavRestored,undefined);
 });
 test('invalid, expired and unavailable storage safely skip restoration',()=>{
- for(const corrupt of ['{bad',JSON.stringify([null]),JSON.stringify([{key:'bad',height:Infinity}])]){const f=fixture();storage.set('pebble-bottom-nav:v1:one',corrupt);f.tools.restore(f.nav);assert.equal(f.nav.dataset.pbNavRestored,undefined)}
- storage.clear();const f=fixture();f.tools.capture(f.nav);const expired=JSON.parse(storage.get('pebble-bottom-nav:v1:one'));expired[0].savedAt=Date.now()-31*86400000;storage.set('pebble-bottom-nav:v1:one',JSON.stringify(expired));f.tools.restore(f.nav);assert.equal(f.nav.dataset.pbNavRestored,undefined);
+ for(const corrupt of ['{bad',JSON.stringify([null]),JSON.stringify([{key:'bad',height:Infinity}])]){const f=fixture();storage.set('pebble-bottom-nav:v2:one',corrupt);f.tools.restore(f.nav);assert.equal(f.nav.dataset.pbNavRestored,undefined)}
+ storage.clear();const f=fixture();f.tools.capture(f.nav);const expired=JSON.parse(storage.get('pebble-bottom-nav:v2:one'));expired[0].savedAt=Date.now()-31*86400000;storage.set('pebble-bottom-nav:v2:one',JSON.stringify(expired));f.tools.restore(f.nav);assert.equal(f.nav.dataset.pbNavRestored,undefined);
  f.localStorage.getItem=()=>{throw Error('Unavailable')};assert.doesNotThrow(()=>f.tools.restore(f.nav));
 });

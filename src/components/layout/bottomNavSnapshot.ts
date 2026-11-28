@@ -1,6 +1,6 @@
 /** Self-contained so the same validated restore can run before React loads. */
 export function bottomNavSnapshot() {
-  const prefix = 'pebble-bottom-nav:v1:';
+  const prefix = 'pebble-bottom-nav:v2:';
   interface Geometry { key: string; savedAt: number; height: number; left: number; top: number; width: number; itemHeight: number }
   function identity() {
     return document.querySelector<HTMLMetaElement>('meta[name="pebble-session"]')?.content.split('|')[0].slice(0,128);

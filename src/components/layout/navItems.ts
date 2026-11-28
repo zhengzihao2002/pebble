@@ -50,10 +50,14 @@ export const navItems: NavItem[] = [
 export const PRIMARY_NAV_HREFS: readonly string[] = [
   '/dashboard',
   '/transactions',
-  '/reports',
+  '/accounts',
 ];
 
-export const primaryNavItems = navItems.filter((i) => PRIMARY_NAV_HREFS.includes(i.href));
+// In PRIMARY_NAV_HREFS order, NOT the order of navItems: the bar's order is
+// its own (Accounts is second in the sidebar but third here).
+export const primaryNavItems = PRIMARY_NAV_HREFS
+  .map((href) => navItems.find((i) => i.href === href))
+  .filter((i): i is NavItem => i !== undefined);
 export const secondaryNavItems = navItems.filter((i) => !PRIMARY_NAV_HREFS.includes(i.href));
 
 /**

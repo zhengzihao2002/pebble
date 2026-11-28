@@ -430,6 +430,16 @@
   box-shadow: var(--shadow-float, var(--shadow));
 }
 @container content (max-width: 843.98px) {
+  /* Met the header: widen to the page's left and right edges (the bleed
+     comes from useStickyExpansion), square off the top, round the bottom. */
+  .pebble-root .pb-settings-jump { transition: margin-inline .32s var(--pb-ease-out, ease-out); }
+  .pebble-root .pb-settings-jump[data-stuck="true"] {
+    margin-inline: calc(-1 * var(--pb-sticky-bleed-left, 0px)) calc(-1 * var(--pb-sticky-bleed-right, 0px));
+  }
+  .pebble-root .pb-settings-jump-scroll { transition: border-radius .32s var(--pb-ease-out, ease-out); }
+  .pebble-root .pb-settings-jump[data-stuck="true"] .pb-settings-jump-scroll,
+  .pebble-root .pb-settings-jump[data-stuck="true"]::before { border-radius: 0 0 1.2rem 1.2rem; }
+  .pebble-root .pb-settings-jump[data-stuck="true"] .pb-settings-jump-scroll { border-top-color: transparent; border-inline-color: transparent; }
   .pebble-root .pb-settings-jump::before {
     content: ''; position: absolute; inset: 0.4rem 0; z-index: -1; pointer-events: none; border-radius: 1.4rem;
     background-color: color-mix(in srgb, var(--mist) 55%, transparent);

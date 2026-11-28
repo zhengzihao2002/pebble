@@ -649,9 +649,11 @@ html[data-pb-profile-color="violet"] .pebble-root .pb-profile-avatar, .pebble-ro
 .pebble-root .pb-fr-note { font-size: 0.74rem; color: var(--ink-soft); }
 .pebble-root .pb-fr-more { margin: 0; text-align: center; }
 .pebble-root .pb-fr-done { margin: 0; font-size: 0.85rem; font-weight: 600; color: var(--pine); }
-.pebble-root .pb-fr-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.pebble-root .pb-fr-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+/* A hairline between transactions, so one's after-text is not read as the next one's before-text. */
+.pebble-root .pb-fr-list > li + li { border-top: 1px solid var(--line); }
 .pebble-root .pb-fr-row {
-  display: flex; align-items: flex-start; gap: 0.7rem; padding: 0.55rem 0.65rem; border-radius: 0.8rem; cursor: pointer; min-width: 0;
+  display: flex; align-items: flex-start; gap: 0.7rem; padding: 0.8rem 0.65rem; border-radius: 0.8rem; cursor: pointer; min-width: 0;
 }
 .pebble-root .pb-fr-row:hover { background-color: color-mix(in srgb, var(--ink) 4%, transparent); }
 .pebble-root .pb-fr-row input { margin-top: 0.15rem; }
