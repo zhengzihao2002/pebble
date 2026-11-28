@@ -603,8 +603,13 @@ html[data-pebble-cjk="kai"] .pebble-root { --cjk: "Kaiti SC", "STKaiti", "KaiTi"
 .pebble-bottom-nav {
   display: flex; position: fixed; bottom: 0; left: 0; right: 0;
   background-color: var(--mist); border-top: 1px solid var(--line);
-  padding: 0.4rem 0.5rem; z-index: 20;
-  padding-bottom: calc(0.4rem + env(safe-area-inset-bottom));
+  /* Room around the selected item. iPhone screens have rounded corners
+     (a radius of roughly 47-55px), and the first and last items sit in that
+     curve: with 0.5rem at the sides and 0.4rem below, the selected pill's
+     bottom corner was cut off by the screen. 0.75rem at the sides and 0.9rem
+     below keep it inside the curve; the inset still adds on top. */
+  padding: 0.4rem 0.75rem; z-index: 20;
+  padding-bottom: calc(0.9rem + env(safe-area-inset-bottom));
   /* No overflow-x. Five fixed items fit at 320px, and horizontal scrolling
      along the bottom edge collided with the iOS app-switcher gesture. */
 }
@@ -623,7 +628,7 @@ html[data-pebble-cjk="kai"] .pebble-root { --cjk: "Kaiti SC", "STKaiti", "KaiTi"
    padding and 1px border), and the panel slides up from beneath it, then back
    down behind it. Visibility is released only after the slide-out finishes. */
 .pebble-bottom-nav-stack {
-  position: absolute; bottom: calc(100% + 0.4rem + 1px); right: 0.5rem;
+  position: absolute; bottom: calc(100% + 0.4rem + 1px); right: 0.75rem;
   /* Room inside the clip for the panel's shadow. */
   padding: 1rem 0.6rem 0; margin: 0 -0.6rem;
   overflow: hidden; pointer-events: none;
