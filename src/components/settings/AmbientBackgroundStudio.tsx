@@ -1,9 +1,14 @@
 'use client';
 
-import { useId, type CSSProperties, type MouseEvent } from 'react';
-import { RotateCcw } from 'lucide-react';
+import { useId, useState, type CSSProperties, type MouseEvent } from 'react';
+import { RotateCcw, Shuffle } from 'lucide-react';
 import { SegmentedControl } from '@/components/kit/SegmentedControl';
 import { AMBIENT_MAX_BALLS, AMBIENT_ROUTES, type AmbientRoute } from '@/lib/ambientSettings';
+import {
+  AMBIENT_HARMONIES, AMBIENT_PRESET_IDS, AMBIENT_PRESETS, harmonyColours, matchingPreset, randomBase,
+  type AmbientHarmony,
+} from '@/lib/ambientPalettes';
+import { t } from '@/lib/i18n';
 import { useTranslation } from '@/lib/i18n/useTranslation';
 import { usePebbleStore } from '@/store/usePebbleStore';
 import { AmbientRoutePreview } from './AmbientRoutePreview';
@@ -21,6 +26,8 @@ const routePaths: Record<AmbientRoute, string> = {
   weave: 'M32 16C6-8 2 39 32 16S62-8 62 16S48 40 32 16Z',
   sweep: 'M7 27L57 5M7 5L57 27',
 };
+type ColourMode = 'theme' | 'presets' | 'match' | 'custom';
+const MODES: ColourMode[] = ['theme', 'presets', 'match', 'custom'];
 const countOptions = Array.from({ length: AMBIENT_MAX_BALLS }, (_, i) => ({ value: String(i + 1), label: String(i + 1) }));
 
 function themePickerValue(event: MouseEvent<HTMLInputElement>, custom: string | null) {
@@ -50,6 +57,21 @@ export function AmbientBackgroundStudio() {
   const colourLabel = (index: number) => copy.ballColour.replace('{number}', String(index + 1));
   const isDefault = settings.route === 'default' && settings.speed === 1 && settings.frost === 50
     && settings.count === 3 && settings.colours.every(colour => colour === null);
+  const noColours = settings.colours.every(colour => colour === null);
+  // Which way of choosing is showing. Until the user picks one it follows what
+  // is saved (so reopening Settings shows the right tab); after, their choice.
+  const [picked, setPicked] = useState<ColourMode | null>(null);
+  const saved = matchingPreset(settings.count, settings.colours);
+  const mode: ColourMode = picked ?? (noColours ? 'theme' : saved ? 'presets' : 'custom');
+  const [harmony, setHarmony] = useState<AmbientHarmony>('analogous');
+  const [base, setBase] = useState<string | null>(null);
+  const baseColour = base ?? settings.colours.find((colour): colour is string => colour !== null) ?? '#2f8fd8';
+  const applyHarmony = (colour: string, style: AmbientHarmony) => {
+    setBase(colour); setHarmony(style);
+    setSettings({ colours: harmonyColours(colour, style) });
+  };
+  const modeLabel = (m: ColourMode) => m === 'theme' ? copy.modeTheme : m === 'presets' ? copy.modePresets : m === 'match' ? copy.modeMatch : copy.modeCustom;
+  const modeHint = mode === 'theme' ? copy.hintTheme : mode === 'presets' ? copy.hintPresets : mode === 'match' ? copy.hintMatch : copy.hintCustom;
   const colourFor = (index: number, colour: string | null) => colour ?? AMBIENT_THEME_COLOURS[index % AMBIENT_THEME_COLOURS.length];
 
   return <div className="pb-ambient-studio">
@@ -85,7 +107,49 @@ export function AmbientBackgroundStudio() {
         </div>
         <div id={SETTING_TARGETS.ambientColours} className="pb-ambient-control pb-settings-target">
           <span className="pb-ambient-control-label">{copy.coloursTitle}</span>
-          <div className="pb-ambient-colours">
+          <SegmentedControl
+            options={MODES.map(m => ({ value: m, label: modeLabel(m) }))} value={mode} ariaLabel={copy.modeLabel}
+            size="sm" fullWidth className="pb-ambient-modes"
+            onChange={value => {
+              setPicked(value as ColourMode);
+              // Theme means "no custom colours": choosing it is the choice.
+              if (value === 'theme' && !noColours) setSettings({ colours: Array.from({ length: AMBIENT_MAX_BALLS }, () => null) });
+            }}
+          />
+          {mode === 'presets' && <div className="pb-ambient-presets" role="radiogroup" aria-label={copy.modePresets}>
+            {AMBIENT_PRESET_IDS.map(id => {
+              const preset = AMBIENT_PRESETS[id], text = copy.presets[id], on = saved === id;
+              return <button key={id} type="button" role="radio" aria-checked={on} className={`pb-ambient-preset${on ? ' is-selected' : ''}`}
+                onClick={() => setSettings({ count: preset.count, colours: [...preset.colours] })}>
+                <span className="pb-ambient-preset-dots" aria-hidden="true">
+                  {preset.colours.slice(0, preset.count).map((colour, i) => <i key={i} style={{ backgroundColor: colour }} />)}
+                </span>
+                <span className="pb-ambient-preset-name">{text.name}</span>
+                <span className="pb-ambient-preset-hint">{text.hint}</span>
+                <span className="pb-ambient-preset-count">{t(copy.presetLights, { count: preset.count })}</span>
+              </button>;
+            })}
+          </div>}
+          {mode === 'match' && <div className="pb-ambient-match">
+            <div className="pb-ambient-match-row">
+              <label className="pb-ambient-match-pick">
+                <span className="pb-ambient-colour-swatch pb-ambient-match-swatch" style={{ backgroundColor: baseColour } as CSSProperties}>
+                  <input type="color" aria-label={copy.matchBase} value={baseColour} onChange={event => applyHarmony(event.target.value, harmony)} />
+                </span>
+                <span>{copy.matchBase}</span>
+              </label>
+              <button type="button" className="pill pb-settings-pill" onClick={() => applyHarmony(randomBase(), harmony)}>
+                <Shuffle size={12} aria-hidden="true" />{copy.shuffle}
+              </button>
+            </div>
+            <div className="pb-ambient-harmonies" role="radiogroup" aria-label={copy.harmonyTitle}>
+              {AMBIENT_HARMONIES.map(style => <button key={style} type="button" role="radio" aria-checked={harmony === style}
+                className={`pb-ambient-harmony${harmony === style ? ' is-selected' : ''}`} onClick={() => applyHarmony(baseColour, style)}>
+                <span>{copy.harmonies[style]}</span><small>{copy.harmonyHints[style]}</small>
+              </button>)}
+            </div>
+          </div>}
+          {mode === 'custom' && <div className="pb-ambient-colours">
             {settings.colours.slice(0, settings.count).map((colour, index) => <div key={index} className="pb-ambient-colour">
               <span>{ballLabel(index)}</span>
               <div>
@@ -99,8 +163,8 @@ export function AmbientBackgroundStudio() {
                 }}>{copy.themeColour}</button>
               </div>
             </div>)}
-          </div>
-          <p className="pb-ambient-colours-hint">{copy.coloursHint}</p>
+          </div>}
+          <p className="pb-ambient-colours-hint">{modeHint}</p>
         </div>
       </div>
     </div>
