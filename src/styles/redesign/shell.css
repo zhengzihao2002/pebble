@@ -661,8 +661,8 @@ html[data-pb-profile-color="violet"] .pebble-root .pb-profile-avatar, .pebble-ro
 .pebble-root .pb-fr-diff { display: flex; align-items: center; gap: 0.45rem; min-width: 0; font-size: 0.88rem; }
 .pebble-root .pb-fr-diff > svg { flex: none; color: var(--ink-faint); }
 .pebble-root .pb-fr-before, .pebble-root .pb-fr-after { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pebble-root .pb-fr-before { flex: 0 1 auto; color: var(--ink-soft); }
-.pebble-root .pb-fr-after { flex: 1 1 0; font-weight: 600; color: var(--pine); }
+.pebble-root .pb-fr-before { flex: 0 1 auto; max-width: 50%; color: var(--ink-soft); }
+.pebble-root .pb-fr-after { flex: 1 1 50%; font-weight: 600; color: var(--pine); }
 .pebble-root .pb-fr-diff-desc { font-size: 0.8rem; }
 .pebble-root .pb-fr-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; position: sticky; bottom: 0; padding: 0.6rem 0 0.2rem; background-color: var(--mist); }
 .pebble-root .pb-fr-actions .btn-primary { min-height: 44px; padding: 0.6rem 1.1rem; }
@@ -670,6 +670,9 @@ html[data-pb-profile-color="violet"] .pebble-root .pb-profile-avatar, .pebble-ro
 .pebble-root .pb-fr-confirm { background-color: var(--wine); border-color: var(--wine); color: #fff; }
 .pebble-root .pb-fr-actions .pill { min-height: 44px; }
 @media (max-width: 559.98px) {
-  .pebble-root .pb-fr-diff { flex-wrap: wrap; }
-  .pebble-root .pb-fr-before, .pebble-root .pb-fr-after { white-space: normal; overflow-wrap: anywhere; }
+  /* Narrow: original above, new text below a down arrow, each on the full
+     width. Side by side left the new text squeezed into a sliver. */
+  .pebble-root .pb-fr-diff { flex-direction: column; align-items: flex-start; gap: 0.2rem; }
+  .pebble-root .pb-fr-diff > svg { transform: rotate(90deg); margin-left: 0.1rem; }
+  .pebble-root .pb-fr-before, .pebble-root .pb-fr-after { flex: none; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 }
