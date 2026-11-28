@@ -8,10 +8,11 @@ import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { beginNavigation } from '@/components/loading/navigation';
 import { useRouter } from 'next/navigation';
-import { ArrowRightLeft, CalendarClock, CornerDownLeft, Receipt, Eye, EyeOff, Plus, Search, SearchX, Settings as SettingsIcon, Target } from 'lucide-react';
+import { ArrowRightLeft, CalendarClock, CornerDownLeft, Receipt, Eye, EyeOff, Plus, Replace, Search, SearchX, Settings as SettingsIcon, Target } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { ModalFrame } from '@/components/shared/ModalFrame';
 import { ModalCloseButton } from '@/components/shared/ModalCloseButton';
+import { FindReplacePanel } from './FindReplacePanel';
 import { EmptyState } from '@/components/kit/EmptyState';
 import { navItems } from './navItems';
 import { usePebbleStore } from '@/store/usePebbleStore';
@@ -131,6 +132,9 @@ export function CommandPalette({
   const pending = useRef<(() => void) | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
+  // Find & replace: the same field is "Find"; the panel adds the rest.
+  const [replaceMode, setReplaceMode] = useState(false);
+  const [applying, setApplying] = useState(false);
   const [searchState, setSearchState] = useState<SearchState>('idle');
   const [searchError, setSearchError] = useState<string | null>(null);
   const [txns, setTxns] = useState<Transaction[]>([]);
@@ -148,8 +152,8 @@ export function CommandPalette({
     // sheet overshoots the top and a gap opens below). Tap the field to type.
     if (!window.matchMedia('(pointer: coarse)').matches) inputRef.current?.focus({ preventScroll: true }); }, []);
 
-  const loadOnce = () => {
-    if (searchState !== 'idle') return;
+  const loadOnce = (force = false) => {
+    if (searchState !== 'idle' && !force) return;
     if (partner) {
       setSearchState('ready');
       return;
@@ -220,7 +224,8 @@ export function CommandPalette({
   const qAmount = q.replace(/[$,\s]/g, '');
   const amountQuery = /[0-9]/.test(qAmount);
 
-  const shownCommands = [
+  // In find & replace the list is the panel's, not commands and results.
+  const shownCommands = replaceMode ? [] : [
     ...(q ? visibleCommands.filter((c) => c.label.toLowerCase().includes(q)) : visibleCommands),
     ...(partner ? [] : searchSettings(d, q)).map((setting): Command => ({
       id: `setting-${setting.id}`, label: setting.label,
@@ -232,7 +237,7 @@ export function CommandPalette({
     })),
   ];
   const scopedRows = partner ? (workspace ? partnerTransactions(workspace.data, d.partner.hiddenTransaction) : []) : txns;
-  const shownTxns = q && searchState === 'ready' && (!partner || allowsPartnerSearch(q))
+  const shownTxns = !replaceMode && q && searchState === 'ready' && (!partner || allowsPartnerSearch(q))
     ? scopedRows.filter((x) => {
         const tag = x.type === 'expense' && x.tag ? x.tag.toLowerCase() : '';
         return (
@@ -278,6 +283,7 @@ export function CommandPalette({
         run?.();
       }}
       labelledBy="pb-palette-title"
+      busy={applying}
       // One roomy column (about 48rem; it was 36rem and read as too small on a Mac). The old 780px card split into a
       // list and a preview pane that was mostly empty for actions and pages;
       // the rows now carry everything, so the list gets the whole width.
@@ -317,14 +323,16 @@ export function CommandPalette({
                   }}
                   onKeyDown={(e) => {
                     if (e.nativeEvent.isComposing) return;
+                    // Find & replace never runs on Enter: it has its own confirm step.
+                    if (replaceMode) { if (e.key === 'Enter') e.preventDefault(); return; }
                     if (e.key === 'ArrowDown') { e.preventDefault(); setActive((i) => Math.min(i + 1, rows.length - 1)); }
                     else if (e.key === 'ArrowUp') { e.preventDefault(); setActive((i) => Math.max(i - 1, 0)); }
                     else if (e.key === 'Enter') { e.preventDefault(); pick(rows[index]); }
                   }}
-                  placeholder={d.palette.placeholder}
-                  aria-label={d.palette.title}
-                  aria-controls="pb-palette-list"
-                  aria-activedescendant={rows.length > 0 ? `pb-palette-opt-${index}` : undefined}
+                  placeholder={replaceMode ? d.ux.shell.replace.findPlaceholder : d.palette.placeholder}
+                  aria-label={replaceMode ? d.ux.shell.replace.findPlaceholder : d.palette.title}
+                  aria-controls={replaceMode ? undefined : 'pb-palette-list'}
+                  aria-activedescendant={!replaceMode && rows.length > 0 ? `pb-palette-opt-${index}` : undefined}
                   autoComplete="off" spellCheck={false}
                   style={{
                     width: '100%', boxSizing: 'border-box', padding: '0.75rem 0.9rem 0.75rem 2.4rem',
@@ -333,6 +341,21 @@ export function CommandPalette({
                   }}
                 />
               </div>
+                {!partner && (
+                  <button
+                    type="button" className={`pb-palette-replace${replaceMode ? ' is-on' : ''}`}
+                    aria-pressed={replaceMode} aria-label={d.ux.shell.replace.toggle} title={d.ux.shell.replace.toggle}
+                    onClick={() => {
+                      const next = !replaceMode;
+                      setReplaceMode(next);
+                      setActive(0);
+                      if (next && query.trim()) loadOnce();
+                      inputRef.current?.focus({ preventScroll: true });
+                    }}
+                  >
+                    <Replace size={17} aria-hidden="true" />
+                  </button>
+                )}
                 <div className="pb-palette-closerow">
                   <ModalCloseButton onClick={close} />
                 </div>
@@ -341,7 +364,15 @@ export function CommandPalette({
 
             <div className="pb-modal-body themed-scroll pb-shell-pal-body">
               <div className="pb-shell-pal-results">
-              {rows.length > 0 && (
+              {replaceMode && (
+                <FindReplacePanel
+                  find={query.trim() === '' ? '' : query}
+                  transactions={txns} loadState={searchState} loadError={searchError}
+                  paused={quietSyncIsPaused()} showAmounts={showAmounts}
+                  onBusy={setApplying} onApplied={() => loadOnce(true)}
+                />
+              )}
+              {!replaceMode && rows.length > 0 && (
                 // Options are grouped (role=group, labelled by the caption) so
                 // each caption can stick to the top of the list while its rows
                 // scroll under it. Option ids keep one running index across
@@ -431,13 +462,13 @@ export function CommandPalette({
               {/* Status lines sit under the rows, or - with no rows to sit under -
                   centred in the list area, so a slow search never shows a
                   blank panel. */}
-              {q && searchState === 'loading' && (
+              {!replaceMode && q && searchState === 'loading' && (
                 <p role="status" className={`pb-shell-pal-status${rows.length === 0 ? ' pb-shell-pal-status-solo' : ''}`}>{d.palette.searching}</p>
               )}
-              {q && searchState === 'error' && searchError && (
+              {!replaceMode && q && searchState === 'error' && searchError && (
                 <p role="status" className={`pb-shell-pal-status pb-shell-pal-status-err${rows.length === 0 ? ' pb-shell-pal-status-solo' : ''}`}>{searchError}</p>
               )}
-              {rows.length === 0 && searchState !== 'loading' && searchState !== 'error' && (
+              {!replaceMode && rows.length === 0 && searchState !== 'loading' && searchState !== 'error' && (
                 <div className="pb-shell-pal-empty">
                   <EmptyState compact icon={SearchX} title={d.palette.empty}
                     body={q && !partner && quietSyncIsPaused() && searchState === 'idle'

@@ -56,6 +56,8 @@ export type ServerErrorCode =
   | 'validation.tagRename'
   | 'validation.tagRequired'
   | 'validation.tagSelectRows'
+  | 'validation.replaceInput'
+  | 'validation.replaceSelectRows'
   | 'validation.categoryNameTooLong'
   | 'validation.categoryNameDuplicate'
   | 'notFound.category'

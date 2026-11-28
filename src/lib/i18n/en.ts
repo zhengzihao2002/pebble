@@ -1566,6 +1566,8 @@ export const en = {
     'validation.tagRename': 'Enter a different tag of up to {max} characters.',
     'validation.tagRequired': 'Choose a tag.',
     'validation.tagSelectRows': 'Select transactions to clear.',
+    'validation.replaceInput': 'Enter the text to find (up to {max} characters) and a replacement of up to {max} characters.',
+    'validation.replaceSelectRows': 'Select transactions to change.',
     'validation.categoryNameRequired': 'A category needs a name.',
     'validation.categoryNameTooLong': 'Category names are limited to {max} characters.',
     // {name} is USER DATA and is inserted exactly as typed, never translated.

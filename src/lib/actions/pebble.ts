@@ -49,6 +49,7 @@ import type { FailureKind } from '@/lib/actions/failureKind';
 import type { ServerErrorCode } from '@/lib/actions/errorCodes';
 import { isValidTimeZone } from '@/lib/time/timeZone';
 import { MAX_TAG_NAME_LENGTH, type TaggedTransaction } from '@/lib/transactionTags';
+import { MAX_FIND_LENGTH, replaceInDescription, validReplaceInput, type ReplaceScope } from '@/lib/descriptionReplace';
 /**
  * Mutation layer.
  *
@@ -2661,6 +2662,71 @@ async function clearTransactionTags(userId: string, tag: string, ids: string[]):
   return { ok: true, count };
 }
 
+const MAX_REPLACE_ROWS = 1000;
+
+/**
+ * Find & replace over the titles and descriptions of the chosen expense and
+ * income rows. The text is recomputed HERE from what is stored right now (the
+ * client's preview is only a preview), and each row is written only if it
+ * still holds the text that was read - one edited meanwhile is skipped, not
+ * overwritten. Only the description column changes: no amount, date, account
+ * or balance is touched. The ids must be the caller's own rows.
+ */
+async function replaceTransactionText(userId: string, input: {
+  find: string; replacement: string; scope: ReplaceScope; matchCase: boolean;
+  expenseIds: string[]; incomeIds: string[];
+}): Promise<ActionFailure | { ok: true; changed: number; skipped: number }> {
+  const idList = (value: unknown) => Array.isArray(value) && value.every(id => typeof id === 'string' && id && !id.includes('\0'));
+  if (!input || typeof input.find !== 'string' || typeof input.replacement !== 'string'
+    || !validReplaceInput(input.find, input.replacement)
+    || !['title', 'description', 'both'].includes(input.scope)) {
+    return fail('Enter the text to find and a replacement.', 'validation', 'validation.replaceInput', { max: String(MAX_FIND_LENGTH) });
+  }
+  if (!idList(input.expenseIds) || !idList(input.incomeIds)
+    || input.expenseIds.length + input.incomeIds.length === 0
+    || input.expenseIds.length + input.incomeIds.length > MAX_REPLACE_ROWS) {
+    return fail('Select transactions to change.', 'validation', 'validation.replaceSelectRows');
+  }
+  const options = { scope: input.scope, matchCase: input.matchCase === true };
+  try {
+    const [expenses, incomes] = await Promise.all([
+      input.expenseIds.length === 0 ? [] : db.select({ id: expense.id, description: expense.description }).from(expense)
+        .where(and(eq(expense.userId, userId), inArray(expense.id, input.expenseIds))),
+      input.incomeIds.length === 0 ? [] : db.select({ id: income.id, description: income.description }).from(income)
+        .where(and(eq(income.userId, userId), inArray(income.id, input.incomeIds))),
+    ]);
+    const plan = (rows: { id: string; description: string }[]) => {
+      const ids: string[] = [], olds: string[] = [], news: string[] = [];
+      for (const row of rows) {
+        const outcome = replaceInDescription(row.description, input.find, input.replacement, options);
+        if (outcome.kind === 'change') { ids.push(row.id); olds.push(row.description); news.push(outcome.next); }
+      }
+      return { ids, olds, news };
+    };
+    const e = plan(expenses), i = plan(incomes);
+    const asked = input.expenseIds.length + input.incomeIds.length;
+    if (e.ids.length + i.ids.length === 0) return { ok: true, changed: 0, skipped: asked };
+    const statements = [userWriteLockStatement(userId)];
+    if (e.ids.length) statements.push(neonSql`WITH done AS (
+      UPDATE expense t SET description = v.next
+      FROM unnest(${e.ids}::text[], ${e.olds}::text[], ${e.news}::text[]) AS v(id, old, next)
+      WHERE t.user_id = ${userId}::uuid AND t.id = v.id AND t.description = v.old RETURNING 1
+    ) SELECT count(*)::int AS count FROM done`);
+    if (i.ids.length) statements.push(neonSql`WITH done AS (
+      UPDATE income t SET description = v.next
+      FROM unnest(${i.ids}::text[], ${i.olds}::text[], ${i.news}::text[]) AS v(id, old, next)
+      WHERE t.user_id = ${userId}::uuid AND t.id = v.id AND t.description = v.old RETURNING 1
+    ) SELECT count(*)::int AS count FROM done`);
+    const results = await neonSql.transaction(statements, { isolationLevel: 'ReadCommitted' });
+    const changed = results.slice(1).reduce((sum, rows) => sum + Number(rows[0].count), 0);
+    revalidateAll();
+    return { ok: true, changed, skipped: asked - changed };
+  } catch (error) {
+    return handleUnexpected('replace transaction text', error);
+  }
+}
+
+export const replaceTransactionTextAction = withSessionUser(replaceTransactionText);
 export const loadTaggedTransactionsAction = withSessionUser(loadTaggedTransactions);
 export const clearTransactionTagsAction = withSessionUser(clearTransactionTags);
 export const renameTransactionTagAction = withSessionUser(renameTransactionTag);

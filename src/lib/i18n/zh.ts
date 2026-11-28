@@ -1460,6 +1460,8 @@ export const zh: typeof en = {
     'validation.tagRename': '请输入不同的标签名称，最多 {max} 个字符。',
     'validation.tagRequired': '请选择一个标签。',
     'validation.tagSelectRows': '请选择要清除标签的交易。',
+    'validation.replaceInput': '请输入要查找的文字（最多 {max} 个字符），替换内容最多 {max} 个字符。',
+    'validation.replaceSelectRows': '请选择要修改的交易。',
     'validation.categoryNameRequired': '分类需要一个名称。',
     'validation.categoryNameTooLong': '分类名称最多 {max} 个字符。',
     'validation.categoryNameDuplicate': '你已经有一个叫「{name}」的分类了。',

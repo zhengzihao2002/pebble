@@ -620,3 +620,56 @@ html[data-pb-profile-color="violet"] .pebble-root .pb-profile-avatar, .pebble-ro
 @container content (max-width: 400px) {
   .pebble-root .pb-shell-head-row.is-partner .pb-shell-title-chip { display: none; }
 }
+
+/* ------------------------------------------------------------
+   Command palette: find & replace. A toggle beside the search field, and a
+   panel that takes the results' place - "Replace with", where to look, a
+   before -> after preview with a checkbox per transaction, and the confirm.
+   ------------------------------------------------------------ */
+.pebble-root .pb-palette-replace {
+  flex: none; display: grid; place-items: center; width: 2.75rem; height: 2.75rem;
+  border-radius: 0.75rem; border: 1px solid var(--line); background-color: var(--paper); color: var(--ink-soft);
+}
+.pebble-root .pb-palette-replace:hover { color: var(--pine); border-color: var(--pine); }
+.pebble-root .pb-palette-replace.is-on { color: var(--pine); border-color: var(--pine); background-color: var(--pine-soft); }
+.pebble-root .pb-palette-replace:focus-visible { outline: 2px solid var(--pine); outline-offset: 2px; }
+
+.pebble-root .pb-fr { display: flex; flex-direction: column; gap: 0.6rem; min-width: 0; padding: 0.15rem 0.1rem 0.5rem; }
+.pebble-root .pb-fr-fields { display: flex; flex-direction: column; gap: 0.5rem; }
+.pebble-root .pb-fr-label { font-size: 0.74rem; font-weight: 600; color: var(--ink-soft); letter-spacing: 0.03em; }
+.pebble-root .pb-fr-input {
+  width: 100%; box-sizing: border-box; padding: 0.7rem 0.9rem; font-size: 1rem;
+  border-radius: 0.75rem; border: 1px solid var(--line); color: var(--ink); background-color: var(--paper);
+}
+.pebble-root .pb-fr-input:focus-visible { outline: 2px solid var(--pine); outline-offset: 1px; }
+.pebble-root .pb-fr-options { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1rem; }
+.pebble-root .pb-fr-check { display: inline-flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; color: var(--ink); cursor: pointer; }
+.pebble-root .pb-fr input[type="checkbox"] { width: 1.05rem; height: 1.05rem; accent-color: var(--pine); flex: none; }
+.pebble-root .pb-fr-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.3rem 1rem; padding: 0.2rem 0.1rem; }
+.pebble-root .pb-fr-note { font-size: 0.74rem; color: var(--ink-soft); }
+.pebble-root .pb-fr-more { margin: 0; text-align: center; }
+.pebble-root .pb-fr-done { margin: 0; font-size: 0.85rem; font-weight: 600; color: var(--pine); }
+.pebble-root .pb-fr-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.pebble-root .pb-fr-row {
+  display: flex; align-items: flex-start; gap: 0.7rem; padding: 0.55rem 0.65rem; border-radius: 0.8rem; cursor: pointer; min-width: 0;
+}
+.pebble-root .pb-fr-row:hover { background-color: color-mix(in srgb, var(--ink) 4%, transparent); }
+.pebble-root .pb-fr-row input { margin-top: 0.15rem; }
+.pebble-root .pb-fr-row.is-off { opacity: 0.5; }
+.pebble-root .pb-fr-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.15rem; }
+.pebble-root .pb-fr-meta { font-size: 0.72rem; color: var(--ink-soft); }
+.pebble-root .pb-fr-diff { display: flex; align-items: center; gap: 0.45rem; min-width: 0; font-size: 0.88rem; }
+.pebble-root .pb-fr-diff > svg { flex: none; color: var(--ink-faint); }
+.pebble-root .pb-fr-before, .pebble-root .pb-fr-after { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pebble-root .pb-fr-before { flex: 0 1 auto; color: var(--ink-soft); }
+.pebble-root .pb-fr-after { flex: 1 1 0; font-weight: 600; color: var(--pine); }
+.pebble-root .pb-fr-diff-desc { font-size: 0.8rem; }
+.pebble-root .pb-fr-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; position: sticky; bottom: 0; padding: 0.6rem 0 0.2rem; background-color: var(--mist); }
+.pebble-root .pb-fr-actions .btn-primary { min-height: 44px; padding: 0.6rem 1.1rem; }
+.pebble-root .pb-fr-actions .btn-primary:disabled { opacity: 0.45; cursor: default; }
+.pebble-root .pb-fr-confirm { background-color: var(--wine); border-color: var(--wine); color: #fff; }
+.pebble-root .pb-fr-actions .pill { min-height: 44px; }
+@media (max-width: 559.98px) {
+  .pebble-root .pb-fr-diff { flex-wrap: wrap; }
+  .pebble-root .pb-fr-before, .pebble-root .pb-fr-after { white-space: normal; overflow-wrap: anywhere; }
+}
