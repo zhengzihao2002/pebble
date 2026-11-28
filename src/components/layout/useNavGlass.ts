@@ -44,6 +44,14 @@ export function useNavGlass<T extends HTMLElement>(selection: string, compact = 
       const width = compact ? Math.min(item.width, parseFloat(getComputedStyle(document.documentElement).fontSize) * 4.75) : item.width;
       const left = item.left - bounds.left - host.clientLeft + host.scrollLeft + (item.width - width) / 2;
       const top = item.top - bounds.top - host.clientTop + host.scrollTop;
+      // The phone bar's first and last items sit in the curve of an iPhone's
+      // rounded screen corners; flag them so CSS can round the pill's OUTER
+      // bottom corner to match (nav-glass.css). Animated with the glide.
+      if (host.classList.contains('pb-nav-glass-bottom')) {
+        const centre = (item.left + item.width / 2 - bounds.left) / bounds.width;
+        const edge = centre < 0.28 ? 'left' : centre > 0.72 ? 'right' : null;
+        if (edge) indicator.dataset.pbEdge = edge; else delete indicator.dataset.pbEdge;
+      }
       const nextWidth = `${width}px`;
       const nextHeight = `${item.height}px`;
       const nextTransform = `translate3d(${left}px, ${top}px, 0)`;

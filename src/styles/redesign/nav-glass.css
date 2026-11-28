@@ -34,7 +34,19 @@
 .pebble-root .pb-nav-glass-side[data-pb-glass-navigated="true"] nav:not(.pb-shell-side-pinned) .nav-btn.active:hover {
   background: transparent; box-shadow: none; color: var(--pine); font-weight: 600;
 }
+/* The outer bottom corner of the pill on the far-left / far-right item follows
+   the curve of an iPhone's rounded screen corner (radius ~47-55px), which
+   otherwise cuts it off; the shape changes with the same glide as the pill. */
 .pebble-root .pb-nav-glass-bottom > .pb-nav-glass-indicator { border-radius: 1rem; }
+.pebble-root .pb-nav-glass-bottom > .pb-nav-glass-indicator[data-pb-edge="left"] { border-radius: 1rem 1rem 1rem 1.9rem; }
+.pebble-root .pb-nav-glass-bottom > .pb-nav-glass-indicator[data-pb-edge="right"] { border-radius: 1rem 1rem 1.9rem 1rem; }
+.pebble-root .pb-nav-glass-bottom[data-pb-glass-animated="true"] > .pb-nav-glass-indicator {
+  transition: transform .68s cubic-bezier(.22,1,.36,1), width .68s cubic-bezier(.22,1,.36,1),
+    height .68s cubic-bezier(.22,1,.36,1), border-radius .68s cubic-bezier(.22,1,.36,1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .pebble-root .pb-nav-glass-bottom[data-pb-glass-animated="true"] > .pb-nav-glass-indicator { transition: none; }
+}
 .pebble-root .pb-nav-glass-bottom[data-pb-glass-ready="true"] .bottom-nav-btn::before {
   opacity: 0; transition: none;
 }

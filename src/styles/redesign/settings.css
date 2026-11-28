@@ -447,9 +447,12 @@
 
 /* ---------- Phone jump bar ----------
    A sticky row of short section names directly under the header, swipeable,
-   frosted and see-through. Once it meets the header it widens, with an
-   animation, to the page's left and right edges (the bleed comes from
-   useStickyExpansion). */
+   frosted and see-through. Once it meets the header its surface widens, with
+   an animation, to the page's left and right edges. The widening is a
+   TRANSFORM on two decorative layers (the frosted glass and the rim/shadow),
+   not a change to the bar's size or margins: transforms animate on the
+   compositor, so it plays while a phone is mid-scroll, and the labels and
+   the sliding pill do not shift. (useStickyExpansion supplies the scale/shift.) */
 .pebble-root .pb-settings-jump { display: none; }
 @container content (max-width: 843.98px) {
   .pebble-root .pb-settings-jump {
@@ -459,31 +462,38 @@
        (the 1px tucks the hairline under the header's own border). */
     z-index: 12; top: calc(var(--pb-header-h) - 1px);
     margin: -1.2rem 0 -0.8rem; padding: 0 0 0.4rem;
-    --pb-jump-ease: .45s cubic-bezier(.22, 1, .36, 1);
-    transition: margin-inline var(--pb-jump-ease);
+    --pb-jump-ease: .5s cubic-bezier(.22, 1, .36, 1);
   }
-  .pebble-root .pb-settings-jump[data-stuck="true"] {
-    margin-inline: calc(-1 * var(--pb-sticky-bleed-left, 0px)) calc(-1 * var(--pb-sticky-bleed-right, 0px));
-  }
-  /* The frosted glass is its own layer BEHIND the row, not a filter on the
-     row: a blur on the row would make it the backdrop of the sliding pill and
-     the pill could then show nothing of the page. It is positioned and comes
-     first, so the row paints over it without any negative z-index. */
-  .pebble-root .pb-settings-jump::before {
+  /* Two decorative layers, either side of the row: the frosted glass behind it
+     (a layer of its own, not a filter on the row: a blur on the row would make
+     it the backdrop of the pill and the pill could show nothing of the page)
+     and the rim and shadow over it. Positioned and in order, so no negative
+     z-index is needed. */
+  .pebble-root .pb-settings-jump::before,
+  .pebble-root .pb-settings-jump::after {
     content: ''; position: absolute; inset: 0 0 0.4rem; pointer-events: none; border-radius: 1.4rem;
+    transform-origin: 50% 0;
+    transition: transform var(--pb-jump-ease), border-radius var(--pb-jump-ease), border-color var(--pb-jump-ease), box-shadow var(--pb-jump-ease);
+  }
+  .pebble-root .pb-settings-jump::before {
     background-color: color-mix(in srgb, var(--mist) 45%, transparent);
     -webkit-backdrop-filter: saturate(1.4) blur(8px); backdrop-filter: saturate(1.4) blur(8px);
-    transition: border-radius var(--pb-jump-ease);
+  }
+  .pebble-root .pb-settings-jump::after {
+    border: 1px solid var(--line); box-shadow: var(--shadow-float, var(--shadow));
   }
   .pebble-root .pb-settings-jump[data-stuck="true"]::before,
-  .pebble-root .pb-settings-jump[data-stuck="true"] .pb-settings-jump-scroll { border-radius: 0 0 1.2rem 1.2rem; }
-  .pebble-root .pb-settings-jump[data-stuck="true"] .pb-settings-jump-scroll {
+  .pebble-root .pb-settings-jump[data-stuck="true"]::after {
+    transform: translateX(var(--pb-sticky-shift-x, 0px)) scaleX(var(--pb-sticky-scale-x, 1));
+    border-radius: 0 0 1.2rem 1.2rem;
+  }
+  .pebble-root .pb-settings-jump[data-stuck="true"]::after {
     border-top-color: transparent; border-inline-color: transparent;
     box-shadow: 0 1px 0 color-mix(in srgb, var(--pine) 15%, transparent),
       0 12px 24px -12px color-mix(in srgb, var(--ink) 35%, transparent);
   }
   @media (prefers-reduced-motion: reduce) {
-    .pebble-root .pb-settings-jump, .pebble-root .pb-settings-jump::before, .pebble-root .pb-settings-jump-scroll { transition: none; }
+    .pebble-root .pb-settings-jump::before, .pebble-root .pb-settings-jump::after { transition: none; }
   }
   /* Clear the header AND this bar when a section is jumped to. */
   .pebble-root .pb-settings .settings-section {
@@ -491,15 +501,12 @@
   }
 }
 .pebble-root .pb-settings-jump-scroll {
+  position: relative; /* the row paints over the glass layer and under the rim */
   max-width: 100%; overflow-x: auto; overflow-y: hidden;
   overscroll-behavior-x: contain;
   scrollbar-width: none;
-  border-radius: 1.4rem; border: 1px solid var(--line);
-  /* Transparent: the frosted layer above sits behind this row, so the page
-     (and the sliding pill's own blur) shows through. */
+  border-radius: 1.4rem;
   background-color: transparent;
-  box-shadow: var(--shadow-float, var(--shadow));
-  transition: border-radius .45s cubic-bezier(.22, 1, .36, 1), border-color .45s cubic-bezier(.22, 1, .36, 1), box-shadow .45s cubic-bezier(.22, 1, .36, 1);
 }
 .pebble-root .pb-settings-jump-scroll::-webkit-scrollbar { display: none; }
 .pebble-root .pb-settings-jump-list {
@@ -508,7 +515,10 @@
 }
 .pebble-root .pb-settings-jump-list > li { flex: 1 0 auto; display: flex; }
 .pebble-root .pb-settings-jump-btn {
-  position: relative; z-index: 1; /* label above the sliding glass pill */
+  /* Above the sliding glass pill. In WebKit a plain z-index is not enough: text
+     beside a backdrop-filter layer can still be painted UNDER it, so the label
+     gets a compositing layer of its own, which always stacks above. */
+  position: relative; z-index: 1; transform: translateZ(0);
   flex: 1; min-width: 0; min-height: 36px; padding: 0.35rem 0.5rem; border: 0; border-radius: 999px;
   background-color: transparent; color: var(--ink-soft); font: inherit; font-size: 0.8rem; font-weight: 500; white-space: nowrap;
   transition: background-color var(--pb-dur-std, 220ms) var(--pb-ease-out), color var(--pb-dur-std, 220ms) var(--pb-ease-out);
