@@ -63,9 +63,13 @@ export function AmbientBackgroundStudio() {
   const [picked, setPicked] = useState<ColourMode | null>(null);
   const saved = matchingPreset(settings.count, settings.colours);
   const mode: ColourMode = picked ?? (noColours ? 'theme' : saved ? 'presets' : 'custom');
-  const [harmony, setHarmony] = useState<AmbientHarmony>('analogous');
+  // What the user last tried in Match. A choice only SHOWS as selected while
+  // it is exactly what is applied (matchActive): pick a preset afterwards and
+  // nothing in Match is selected, instead of a stale earlier click.
+  const [harmony, setHarmony] = useState<AmbientHarmony | null>(null);
   const [base, setBase] = useState<string | null>(null);
-  const baseColour = base ?? settings.colours.find((colour): colour is string => colour !== null) ?? '#2f8fd8';
+  const matchActive = base !== null && harmony !== null && !saved && !noColours
+    && harmonyColours(base, harmony).every((colour, i) => colour === settings.colours[i]);
   const applyHarmony = (colour: string, style: AmbientHarmony) => {
     setBase(colour); setHarmony(style);
     setSettings({ colours: harmonyColours(colour, style) });
@@ -110,12 +114,20 @@ export function AmbientBackgroundStudio() {
           <SegmentedControl
             options={MODES.map(m => ({ value: m, label: modeLabel(m) }))} value={mode} ariaLabel={copy.modeLabel}
             size="sm" fullWidth className="pb-ambient-modes"
-            onChange={value => {
-              setPicked(value as ColourMode);
-              // Theme means "no custom colours": choosing it is the choice.
-              if (value === 'theme' && !noColours) setSettings({ colours: Array.from({ length: AMBIENT_MAX_BALLS }, () => null) });
-            }}
+            // Switching tabs only changes what is shown. Nothing is applied
+            // until something inside the tab is clicked.
+            onChange={value => setPicked(value as ColourMode)}
           />
+          {mode === 'theme' && <div className="pb-ambient-presets pb-ambient-theme-card" role="radiogroup" aria-label={copy.modeTheme}>
+            <button type="button" role="radio" aria-checked={noColours} className={`pb-ambient-preset${noColours ? ' is-selected' : ''}`}
+              onClick={() => setSettings({ colours: Array.from({ length: AMBIENT_MAX_BALLS }, () => null) })}>
+              <span className="pb-ambient-preset-dots" aria-hidden="true">
+                {Array.from({ length: settings.count }, (_, i) => <i key={i} style={{ backgroundColor: AMBIENT_THEME_COLOURS[i % AMBIENT_THEME_COLOURS.length] }} />)}
+              </span>
+              <span className="pb-ambient-preset-name">{copy.themeLights}</span>
+              <span className="pb-ambient-preset-hint">{copy.themeLightsHint}</span>
+            </button>
+          </div>}
           {mode === 'presets' && <div className="pb-ambient-presets" role="radiogroup" aria-label={copy.modePresets}>
             {AMBIENT_PRESET_IDS.map(id => {
               const preset = AMBIENT_PRESETS[id], text = copy.presets[id], on = saved === id;
@@ -133,18 +145,18 @@ export function AmbientBackgroundStudio() {
           {mode === 'match' && <div className="pb-ambient-match">
             <div className="pb-ambient-match-row">
               <label className="pb-ambient-match-pick">
-                <span className="pb-ambient-colour-swatch pb-ambient-match-swatch" style={{ backgroundColor: baseColour } as CSSProperties}>
-                  <input type="color" aria-label={copy.matchBase} value={baseColour} onChange={event => applyHarmony(event.target.value, harmony)} />
+                <span className={`pb-ambient-colour-swatch pb-ambient-match-swatch${base ? '' : ' is-unset'}`} style={base ? { backgroundColor: base } as CSSProperties : undefined}>
+                  <input type="color" aria-label={copy.matchBase} value={base ?? '#2f8fd8'} onChange={event => applyHarmony(event.target.value, harmony ?? 'analogous')} />
                 </span>
                 <span>{copy.matchBase}</span>
               </label>
-              <button type="button" className="pill pb-settings-pill" onClick={() => applyHarmony(randomBase(), harmony)}>
+              <button type="button" className="pill pb-settings-pill" onClick={() => applyHarmony(randomBase(), harmony ?? 'analogous')}>
                 <Shuffle size={12} aria-hidden="true" />{copy.shuffle}
               </button>
             </div>
             <div className="pb-ambient-harmonies" role="radiogroup" aria-label={copy.harmonyTitle}>
-              {AMBIENT_HARMONIES.map(style => <button key={style} type="button" role="radio" aria-checked={harmony === style}
-                className={`pb-ambient-harmony${harmony === style ? ' is-selected' : ''}`} onClick={() => applyHarmony(baseColour, style)}>
+              {AMBIENT_HARMONIES.map(style => <button key={style} type="button" role="radio" aria-checked={matchActive && harmony === style}
+                className={`pb-ambient-harmony${matchActive && harmony === style ? ' is-selected' : ''}`} onClick={() => applyHarmony(base ?? randomBase(), style)}>
                 <span>{copy.harmonies[style]}</span><small>{copy.harmonyHints[style]}</small>
               </button>)}
             </div>

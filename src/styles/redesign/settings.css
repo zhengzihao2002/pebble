@@ -449,65 +449,22 @@
 .pebble-root .pb-settings-jump { display: none; }
 @container content (max-width: 843.98px) {
   .pebble-root .pb-settings-jump {
-    display: block; position: sticky; z-index: 5; top: calc(var(--pb-header-h) - 0.4rem - 1px); /* its top padding tucks under the header: no gap */
-    margin: -1.2rem 0 -0.8rem; padding: 0.4rem 0; isolation: isolate;
+    display: block; position: sticky; z-index: 5; top: var(--pb-header-h);
+    margin: -1.2rem 0 -0.8rem; padding: 0.4rem 0;
   }
   /* Clear the header AND this bar when a section is jumped to. */
   .pebble-root .pb-settings .settings-section {
     scroll-margin-top: calc(var(--pb-header-h) + var(--pb-settings-jump-h, 3.4rem) + 0.5rem);
   }
 }
-.pebble-root .pb-settings-jump-scroll {
-  max-width: 100%; overflow-x: auto; overflow-y: hidden;
-  overscroll-behavior-x: contain;
-  scrollbar-width: none;
+.pebble-root .pb-settings-jump-list {
+  list-style: none; margin: 0; padding: 3px; display: flex; flex-wrap: wrap; gap: 2px;
   border-radius: 1.4rem; border: 1px solid var(--line);
-  /* See-through: the frosted layer is the wrapper's ::before below (blur on
-     this scroller would also blur away what the sliding pill sees behind it). */
-  background-color: transparent;
+  background-color: color-mix(in srgb, var(--mist) 92%, transparent);
   box-shadow: var(--shadow-float, var(--shadow));
 }
-@container content (max-width: 843.98px) {
-  /* Met the header: widen to the page's left and right edges (the bleed
-     comes from useStickyExpansion), square off the top, round the bottom.
-     Everything that changes does so together over the same 0.45 s - the
-     width, the corners, the rim and the shadow - so it reads as one
-     movement, not a snap. */
-  .pebble-root .pb-settings-jump {
-    --pb-jump-ease: .45s cubic-bezier(.22, 1, .36, 1);
-    transition: margin-inline var(--pb-jump-ease);
-  }
-  .pebble-root .pb-settings-jump[data-stuck="true"] {
-    margin-inline: calc(-1 * var(--pb-sticky-bleed-left, 0px)) calc(-1 * var(--pb-sticky-bleed-right, 0px));
-  }
-  .pebble-root .pb-settings-jump-scroll {
-    transition: border-radius var(--pb-jump-ease), border-color var(--pb-jump-ease), box-shadow var(--pb-jump-ease);
-  }
-  .pebble-root .pb-settings-jump::before { transition: border-radius var(--pb-jump-ease); }
-  .pebble-root .pb-settings-jump[data-stuck="true"] .pb-settings-jump-scroll,
-  .pebble-root .pb-settings-jump[data-stuck="true"]::before { border-radius: 0 0 1.2rem 1.2rem; }
-  .pebble-root .pb-settings-jump[data-stuck="true"] .pb-settings-jump-scroll {
-    border-top-color: transparent; border-inline-color: transparent;
-    box-shadow: 0 1px 0 color-mix(in srgb, var(--pine) 15%, transparent),
-      0 12px 24px -12px color-mix(in srgb, var(--ink) 35%, transparent);
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .pebble-root .pb-settings-jump, .pebble-root .pb-settings-jump-scroll, .pebble-root .pb-settings-jump::before { transition: none; }
-  }
-  .pebble-root .pb-settings-jump::before {
-    content: ''; position: absolute; inset: 0.4rem 0; z-index: -1; pointer-events: none; border-radius: 1.4rem;
-    background-color: color-mix(in srgb, var(--mist) 55%, transparent);
-    -webkit-backdrop-filter: saturate(1.6) blur(16px); backdrop-filter: saturate(1.6) blur(16px);
-  }
-}
-.pebble-root .pb-settings-jump-scroll::-webkit-scrollbar { display: none; }
-.pebble-root .pb-settings-jump-list {
-  list-style: none; margin: 0; padding: 3px; display: flex; flex-wrap: nowrap; gap: 2px;
-  width: max-content; min-width: 100%;
-}
-.pebble-root .pb-settings-jump-list > li { flex: 1 0 auto; display: flex; }
+.pebble-root .pb-settings-jump-list > li { flex: 1 1 auto; display: flex; min-width: 0; }
 .pebble-root .pb-settings-jump-btn {
-  position: relative; z-index: 1; /* above the sliding glass pill (a positioned layer), so the word is never covered */
   flex: 1; min-width: 0; min-height: 36px; padding: 0.35rem 0.5rem; border: 0; border-radius: 999px;
   background-color: transparent; color: var(--ink-soft); font: inherit; font-size: 0.8rem; font-weight: 500; white-space: nowrap;
   transition: background-color var(--pb-dur-std, 220ms) var(--pb-ease-out), color var(--pb-dur-std, 220ms) var(--pb-ease-out);
@@ -998,3 +955,7 @@
   font-family: var(--font-mono, ui-monospace, monospace); font-size: 0.78rem; line-height: 1.45;
   word-break: break-all;
 }
+
+/* Match: before a colour is chosen, the swatch shows a colour wheel, not a colour that looks picked. */
+.pebble-root .pb-ambient-match-swatch.is-unset { background: conic-gradient(#f2584b, #f2b84b, #7ab648, #36c2c9, #5b7be0, #b8478f, #f2584b); }
+.pebble-root .pb-ambient-theme-card { grid-template-columns: minmax(0, 1fr); }
