@@ -1,6 +1,4 @@
-/* Batch selection is available above the statement and on modified row clicks. */
-.pebble-root .pb-txn-selection-entry { display: flex; justify-content: flex-end; margin-block-end: .6rem; }
-.pebble-root .pb-txn-selection-entry .pill { display: inline-flex; align-items: center; gap: .45rem; }
+/* Highlight rows picked with the platform modifier. */
 .pebble-root .txn-row-interactive[data-batch-selected],
 .pebble-root .pb-txn-ghost-row[data-batch-selected] {
   background: color-mix(in srgb, var(--pine) 14%, var(--mist));

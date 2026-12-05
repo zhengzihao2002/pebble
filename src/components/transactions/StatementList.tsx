@@ -15,7 +15,7 @@ import { renderTemplate } from '@/lib/i18n/RichText';
 import { EmptyState } from '@/components/kit/EmptyState';
 import { PayoffDetailDialog } from './PayoffDetailDialog';
 import { BalanceFigure } from './BalanceFigure';
-import { TransactionSelectionContext } from './TransactionSelectionContext';
+import { isBatchSelectionClick, TransactionSelectionContext } from './TransactionSelectionContext';
 import { balanceReader, cents, daysInMonth, groupByDay, monthBounds, type DayGroup, type StatementPayoff } from './statementMath';
 
 // A ledger entry with its full transaction record resolved — recentTransactions
@@ -106,7 +106,7 @@ export function PayoffRow({ payoff, accounts, showDate = false }: {
     <>
       <Row className="pb-txn-srow-main pb-txn-card-payoff" data-credit-payoff=""
         {...(!partner && { type: 'button' as const, 'aria-haspopup': 'dialog' as const, onClick: (event: React.MouseEvent) => {
-          if (!selection?.handleRow(null, event.metaKey || event.ctrlKey)) setOpen(true);
+          if (!selection?.handleRow(null, isBatchSelectionClick(event))) setOpen(true);
         } })}>
         <span className="pb-txn-srow-lead">
           <span className="pb-txn-card-payoff-icon"><ArrowRightLeft size={16} aria-hidden="true" /></span>

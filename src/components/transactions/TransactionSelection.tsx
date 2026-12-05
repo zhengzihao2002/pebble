@@ -1,7 +1,7 @@
 'use client';
 
-import { useContext, useEffect, useState, type ReactNode } from 'react';
-import { CheckSquare, Pencil, Trash2, X } from 'lucide-react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Pencil, Trash2, X } from 'lucide-react';
 import type { Account } from '@/lib/data/mappers';
 import type { LedgerRecord, Transaction } from '@/types';
 import { useQuietSync } from '@/components/offline/QuietSyncProvider';
@@ -16,21 +16,6 @@ import { quietSyncIsPaused } from '@/lib/offline/quietSync';
 import { usePebbleStore } from '@/store/usePebbleStore';
 import { TransactionSelectionContext } from './TransactionSelectionContext';
 
-export function TransactionSelectionButton() {
-  const selection = useContext(TransactionSelectionContext);
-  const { locale } = useTranslation();
-  if (!selection) return null;
-  const zh = locale === 'zh';
-  return (
-    <div className="pb-txn-selection-entry">
-      <button type="button" className="pill" aria-pressed={selection.active} onClick={selection.startOrClear}
-        title={zh ? '也可以按住 ⌘ 或 Ctrl 点按交易' : 'You can also ⌘-click or Ctrl-click a transaction'}>
-        <CheckSquare size={16} aria-hidden="true" />{zh ? '多选交易' : 'Select transactions'}
-      </button>
-    </div>
-  );
-}
-
 export function TransactionSelection({ children, accounts, transactions }: {
   children: ReactNode;
   accounts: Account[];
@@ -40,7 +25,6 @@ export function TransactionSelection({ children, accounts, transactions }: {
   const zh = locale === 'zh';
   const privateOn = usePebbleStore(state => state.privacyOn);
   const { refreshAfterSave } = useQuietSync();
-  const [selectionMode, setSelectionMode] = useState(false);
   const [ids, setIds] = useState<ReadonlySet<string>>(() => new Set());
   const [review, setReview] = useState<'edit' | 'delete' | null>(null);
   const [date, setDate] = useState('');
@@ -48,7 +32,7 @@ export function TransactionSelection({ children, accounts, transactions }: {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const selected = transactions.filter(row => ids.has(row.id));
-  const active = selectionMode || ids.size > 0;
+  const active = ids.size > 0;
   const includesPaidPurchase = selected.some(row => row.type === 'expense' && row.creditCardPayoff);
   const activeAccounts = accounts.filter(account => account.status === 'active' && !account.isGhost);
   const totals = selected.reduce((sum, row) => {
@@ -60,7 +44,6 @@ export function TransactionSelection({ children, accounts, transactions }: {
 
   const clear = () => {
     setIds(new Set());
-    setSelectionMode(false);
     setNotice('');
   };
 
@@ -69,7 +52,6 @@ export function TransactionSelection({ children, accounts, transactions }: {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && !document.querySelector('[role="dialog"]')) {
         setIds(new Set());
-        setSelectionMode(false);
         setNotice('');
       }
     };
@@ -93,8 +75,7 @@ export function TransactionSelection({ children, accounts, transactions }: {
   };
 
   const handleRow = (row: LedgerRecord | null, modified: boolean) => {
-    if (modified || selectionMode) {
-      if (modified) setSelectionMode(false);
+    if (modified) {
       if (row && row.type !== 'adjustment') toggle(row);
       else setNotice(zh ? '请选择支出或收入交易。' : 'Select an expense or income transaction.');
       return true;
@@ -115,7 +96,6 @@ export function TransactionSelection({ children, accounts, transactions }: {
     if (result.ok && result.applied.length) {
       await refreshAfterSave('transaction', { refreshCurrent: deferPageRefresh });
       setIds(new Set(result.failures.map(row => row.id)));
-      setSelectionMode(false);
     }
     if (!result.ok) setNotice(translateActionError(d, locale, result));
     else if (result.failures.length) {
@@ -136,12 +116,7 @@ export function TransactionSelection({ children, accounts, transactions }: {
   const count = zh ? `已选 ${selected.length} 笔` : `${selected.length} selected`;
 
   return (
-    <TransactionSelectionContext.Provider value={{ active, ids, handleRow, startOrClear: () => {
-      if (!busy && !review) {
-        if (active) clear();
-        else setSelectionMode(true);
-      }
-    } }}>
+    <TransactionSelectionContext.Provider value={{ active, ids, handleRow }}>
       {children}
       {(active || notice) && (
         <section className="pb-txn-selection card" aria-label={zh ? '所选交易' : 'Selected transactions'}>
@@ -155,7 +130,6 @@ export function TransactionSelection({ children, accounts, transactions }: {
             </div>
             <button type="button" className="pill" onClick={clear} disabled={busy} aria-label={zh ? '清除选择' : 'Clear selection'}><X size={17} /></button>
           </div>
-          {!selected.length && active && <p>{zh ? '点按交易以选择。' : 'Tap a transaction to select it.'}</p>}
           {notice && <p role="status">{notice}</p>}
           {includesPaidPurchase && <p>{zh ? '已结清的交易可计入合计。请取消选择这些交易后再批量编辑或删除。' : 'Paid purchases count toward the total. Deselect them to edit or delete the other transactions.'}</p>}
           {selected.length > 0 && <div className="pb-txn-selection-actions">

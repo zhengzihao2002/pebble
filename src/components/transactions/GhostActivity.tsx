@@ -11,7 +11,7 @@ import { PayoffRow, type StatementEntry } from './StatementList';
 import type { TypeFilter } from './SearchToolbar';
 import { filterGhostActivity } from './ghostActivity';
 import { groupByDay, statementPayoffs } from './statementMath';
-import { TransactionSelectionContext } from './TransactionSelectionContext';
+import { isBatchSelectionClick, TransactionSelectionContext } from './TransactionSelectionContext';
 
 export function GhostActivity({ entries, accounts, monthPrefix, accountId, query, typeFilter, onOpen }: {
   entries: StatementEntry[];
@@ -56,7 +56,7 @@ export function GhostActivity({ entries, accounts, monthPrefix, accountId, query
         return <button key={record.id} type="button" className="pb-txn-ghost-row"
           data-batch-selected={selected || undefined}
           aria-pressed={selection?.active && record.type !== 'adjustment' ? selected : undefined}
-          onClick={event => { if (!selection?.handleRow(record, event.metaKey || event.ctrlKey)) onOpen(record); }}>
+          onClick={event => { if (!selection?.handleRow(record, isBatchSelectionClick(event))) onOpen(record); }}>
           <Icon size={17} aria-hidden="true" />
           <span className="pb-txn-ghost-copy"><strong>{record.description.split('\n')[0]}</strong>
             <span>{accountName} · {formatDate(record.date, locale)} · {record.type === 'adjustment' ? d.txn.balanceAdjustment : categoryLabel(d, record.category)}</span>

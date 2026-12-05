@@ -12,7 +12,7 @@ import { useTranslation } from '@/lib/i18n/useTranslation';
 import { categoryLabel } from '@/lib/i18n/enumLabels';
 import { highlight as markHits } from '@/components/transactions/highlight';
 import { BalanceFigure } from '@/components/transactions/BalanceFigure';
-import { TransactionSelectionContext } from '@/components/transactions/TransactionSelectionContext';
+import { isBatchSelectionClick, TransactionSelectionContext } from '@/components/transactions/TransactionSelectionContext';
 import { TransactionIcon } from './TransactionIcon';
 
 // Rows are selectable text now that long-press is gone, so a drag that ends
@@ -169,7 +169,7 @@ export function StatementRow({
     if (e.target !== e.currentTarget) return;
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
-      open(e.metaKey || e.ctrlKey);
+      open();
     } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       const list = e.currentTarget.closest('.pb-txn-stmt');
       if (!list) return;
@@ -224,7 +224,7 @@ export function StatementRow({
       style={{ borderBottom: '1px solid var(--line)' }}
     >
     <div
-      onClick={event => open(event.metaKey || event.ctrlKey)}
+      onClick={event => open(isBatchSelectionClick(event))}
       aria-pressed={keyboard && selectable && selection?.active ? Boolean(selected) : undefined}
       role={keyboard ? 'button' : undefined}
       tabIndex={keyboard ? 0 : undefined}
@@ -262,7 +262,7 @@ export function StatementRow({
         className={ledger ? 'pb-txn-srow-money' : undefined}
         style={{ textAlign: 'right', flexShrink: 0, cursor: 'pointer' }}
         onClick={canHover || !balancesVisible ? undefined : (e) => {
-          if (selection && (selection.active || e.metaKey || e.ctrlKey)) return;
+          if (selection && (selection.active || isBatchSelectionClick(e))) return;
           e.stopPropagation();
           if (!hasTextSelection()) setExpanded((v) => !v);
         }}
