@@ -65,7 +65,7 @@ export function StatementRow({
   // they get their own icon and a neutral treatment rather than being coloured
   // as income or spending.
   const selection = useContext(TransactionSelectionContext);
-  const selectable = txn.type === 'income' || (txn.type === 'expense' && !txn.creditCardPayoff);
+  const selectable = txn.type !== 'adjustment';
   const selected = selectable && selection?.ids.has(txn.id);
   const isAdjustment = txn.type === 'adjustment';
   const meta = isAdjustment ? undefined : categoryMeta[txn.category];
@@ -158,11 +158,8 @@ export function StatementRow({
   };
 
   const open = (modified = false) => {
-    if (selectable && selection && (selection.active || modified)) {
-      selection.toggle(txn);
-    } else if (!hasTextSelection()) {
-      onOpenDetail(txn);
-    }
+    if (!modified && hasTextSelection()) return;
+    if (!selection?.handleRow(txn, modified)) onOpenDetail(txn);
   };
 
   // Enter or Space opens the row, like a button. Up/Down move between rows of
@@ -264,7 +261,11 @@ export function StatementRow({
       <div
         className={ledger ? 'pb-txn-srow-money' : undefined}
         style={{ textAlign: 'right', flexShrink: 0, cursor: 'pointer' }}
-        onClick={canHover || !balancesVisible ? undefined : (e) => { e.stopPropagation(); if (!hasTextSelection()) setExpanded((v) => !v); }}
+        onClick={canHover || !balancesVisible ? undefined : (e) => {
+          if (selection && (selection.active || e.metaKey || e.ctrlKey)) return;
+          e.stopPropagation();
+          if (!hasTextSelection()) setExpanded((v) => !v);
+        }}
         onMouseEnter={balancesVisible && canHover ? updateHoverPos : undefined}
         onMouseMove={balancesVisible && canHover ? updateHoverPos : undefined}
         onMouseLeave={canHover ? () => setHoverPos(null) : undefined}

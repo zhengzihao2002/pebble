@@ -12,7 +12,7 @@ import { AddToGoalModal } from '@/components/goals/AddToGoalModal';
 import { useTranslation } from '@/lib/i18n/useTranslation';
 import { renderTemplate } from '@/lib/i18n/RichText';
 import { ProgressRing } from '@/components/kit/ProgressRing';
-import { GoalDismissButton } from './GoalDismissButton';
+import { GoalReachedActions } from './GoalReachedActions';
 import { isReached, monthlyPace, timeToTarget } from './goalMath';
 
 interface GoalCardProps {
@@ -120,11 +120,9 @@ export function GoalCard({ goal, today = null, index = 0, onDismiss, onRecord, u
       </ul>
 
       {!partner && (reached ? (
-        <div className="pb-goal-complete">
-          <span className="pb-goal-done"><Check size={15} aria-hidden="true" />{d.goalCard.goalReached}</span>
-          {onRecord && <button type="button" className="pill" onClick={() => onRecord(goal)}>{d.addTxn.title}</button>}
-          {onDismiss && <GoalDismissButton name={goal.name} onClick={() => onDismiss(goal)} />}
-        </div>
+        <GoalReachedActions name={goal.name}
+          onRecord={onRecord ? () => onRecord(goal) : undefined}
+          onDismiss={onDismiss ? () => onDismiss(goal) : undefined} />
       ) : (
         <button type="button" onClick={() => setAdding(true)} className="btn-primary pb-goal-add">
           <Plus size={15} aria-hidden="true" />{d.goalCard.addAmount}

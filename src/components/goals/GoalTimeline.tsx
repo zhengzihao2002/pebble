@@ -13,7 +13,7 @@ import { ProgressRing } from '@/components/kit/ProgressRing';
 import { Skeleton } from '@/components/kit/Skeleton';
 import { GoalModal } from '@/components/modals/GoalModal';
 import { AddToGoalModal } from './AddToGoalModal';
-import { GoalDismissButton } from './GoalDismissButton';
+import { GoalReachedActions } from './GoalReachedActions';
 import { daysBetween, isGoalDate, isReached, monthlyPace, progressOf, timeToTarget } from './goalMath';
 
 // Horizontal layout constants (px). A marker is its ring plus a label beside
@@ -244,11 +244,7 @@ function TimelineWide({ goals, today, onEdit, onAdd, onDismiss, onRecord }: Part
               <Pencil size={14} aria-hidden="true" />{ux.edit}
             </button>
             {isReached(selected) ? (
-              <>
-                <span className="pb-goal-done"><Check size={15} aria-hidden="true" />{d.goalCard.goalReached}</span>
-                <button type="button" className="pill pb-goals-tl-action" onClick={() => onRecord(selected)}>{d.addTxn.title}</button>
-                <GoalDismissButton name={selected.name} onClick={() => onDismiss(selected)} />
-              </>
+              <GoalReachedActions name={selected.name} onRecord={() => onRecord(selected)} onDismiss={() => onDismiss(selected)} />
             ) : (
               <button type="button" className="btn-primary pb-goals-tl-action" onClick={() => onAdd(selected)}>
                 <Plus size={15} aria-hidden="true" />{d.goalCard.addAmount}
@@ -350,7 +346,7 @@ function TimelineNarrow({ goals, today, onEdit, onAdd, onDismiss, onRecord }: Pa
               {group.goals.map((g) => {
                 const reached = isReached(g);
                 return (
-                  <li key={g.id} data-goal-id={g.id} className="pb-goals-tl-row" style={{ ['--pb-goal' as string]: g.color }}>
+                  <li key={g.id} data-goal-id={g.id} className={`pb-goals-tl-row${reached ? ' is-reached' : ''}`} style={{ ['--pb-goal' as string]: g.color }}>
                     <span className="pb-goals-tl-vdot" aria-hidden="true" />
                     <button
                       type="button" className="pb-goals-tl-rowbtn"
@@ -361,7 +357,9 @@ function TimelineNarrow({ goals, today, onEdit, onAdd, onDismiss, onRecord }: Pa
                       <GoalFacts goal={g} today={today} compact />
                       <ChevronRight size={16} className="pb-goals-tl-chev" aria-hidden="true" />
                     </button>
-                    {reached ? <><button type="button" className="pill pb-goals-tl-action" onClick={() => onRecord(g)}>{d.addTxn.title}</button><GoalDismissButton name={g.name} onClick={() => onDismiss(g)} compact /></> : (
+                    {reached ? (
+                      <GoalReachedActions name={g.name} onRecord={() => onRecord(g)} onDismiss={() => onDismiss(g)} />
+                    ) : (
                       <button
                         type="button" className="icon-btn pb-goals-tl-add"
                         aria-label={t(ux.addAmountTo, { name: g.name })}

@@ -3,7 +3,7 @@ import { canSeePartnerBalances } from '@/lib/partner';
 import { usePartnerView } from '@/components/partner/PartnerViewContext';
 
 import { RollingAmount } from '@/components/shared/RollingAmount';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useContext, useMemo, useState, type ReactNode } from 'react';
 import { ArrowRightLeft, CalendarX2 } from 'lucide-react';
 import type { CategoryMeta, LedgerRecord } from '@/types';
 import type { LedgerEntry } from '@/lib/stats';
@@ -15,6 +15,7 @@ import { renderTemplate } from '@/lib/i18n/RichText';
 import { EmptyState } from '@/components/kit/EmptyState';
 import { PayoffDetailDialog } from './PayoffDetailDialog';
 import { BalanceFigure } from './BalanceFigure';
+import { TransactionSelectionContext } from './TransactionSelectionContext';
 import { balanceReader, cents, daysInMonth, groupByDay, monthBounds, type DayGroup, type StatementPayoff } from './statementMath';
 
 // A ledger entry with its full transaction record resolved — recentTransactions
@@ -88,6 +89,7 @@ export function PayoffRow({ payoff, accounts, showDate = false }: {
   const x = d.ux.transactions;
   const partner = usePartnerView();
   const [open, setOpen] = useState(false);
+  const selection = useContext(TransactionSelectionContext);
   const Row = partner ? 'div' : 'button';
   const onCard = payoff.side === 'card';
   const date = showDate ? formatDate(payoff.date, locale) : '';
@@ -103,7 +105,9 @@ export function PayoffRow({ payoff, accounts, showDate = false }: {
   return (
     <>
       <Row className="pb-txn-srow-main pb-txn-card-payoff" data-credit-payoff=""
-        {...(!partner && { type: 'button' as const, 'aria-haspopup': 'dialog' as const, onClick: () => setOpen(true) })}>
+        {...(!partner && { type: 'button' as const, 'aria-haspopup': 'dialog' as const, onClick: (event: React.MouseEvent) => {
+          if (!selection?.handleRow(null, event.metaKey || event.ctrlKey)) setOpen(true);
+        } })}>
         <span className="pb-txn-srow-lead">
           <span className="pb-txn-card-payoff-icon"><ArrowRightLeft size={16} aria-hidden="true" /></span>
           <span className="pb-txn-card-payoff-copy">

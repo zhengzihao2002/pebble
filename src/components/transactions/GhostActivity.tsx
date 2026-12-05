@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useContext, useMemo } from 'react';
 import { Ghost, ArrowUpRight, ArrowDownRight, SlidersHorizontal } from 'lucide-react';
 import type { Account } from '@/lib/data/mappers';
 import type { LedgerRecord } from '@/types';
@@ -11,6 +11,7 @@ import { PayoffRow, type StatementEntry } from './StatementList';
 import type { TypeFilter } from './SearchToolbar';
 import { filterGhostActivity } from './ghostActivity';
 import { groupByDay, statementPayoffs } from './statementMath';
+import { TransactionSelectionContext } from './TransactionSelectionContext';
 
 export function GhostActivity({ entries, accounts, monthPrefix, accountId, query, typeFilter, onOpen }: {
   entries: StatementEntry[];
@@ -22,6 +23,7 @@ export function GhostActivity({ entries, accounts, monthPrefix, accountId, query
   onOpen: (record: LedgerRecord) => void;
 }) {
   const { d, locale } = useTranslation();
+  const selection = useContext(TransactionSelectionContext);
   const zh = locale === 'zh';
   const names = useMemo(() => new Map(accounts.map(account => [account.id, account.name])), [accounts]);
   const visible = useMemo(() => filterGhostActivity(entries, {
@@ -50,7 +52,11 @@ export function GhostActivity({ entries, accounts, monthPrefix, accountId, query
         const accountName = payoff
           ? names.get(payoff.cardId) ?? payoff.cardName
           : names.get(record.accountId) ?? record.paymentMethod;
-        return <button key={record.id} type="button" className="pb-txn-ghost-row" onClick={() => onOpen(record)}>
+        const selected = selection?.ids.has(record.id) ?? false;
+        return <button key={record.id} type="button" className="pb-txn-ghost-row"
+          data-batch-selected={selected || undefined}
+          aria-pressed={selection?.active && record.type !== 'adjustment' ? selected : undefined}
+          onClick={event => { if (!selection?.handleRow(record, event.metaKey || event.ctrlKey)) onOpen(record); }}>
           <Icon size={17} aria-hidden="true" />
           <span className="pb-txn-ghost-copy"><strong>{record.description.split('\n')[0]}</strong>
             <span>{accountName} · {formatDate(record.date, locale)} · {record.type === 'adjustment' ? d.txn.balanceAdjustment : categoryLabel(d, record.category)}</span>
