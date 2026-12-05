@@ -58,6 +58,7 @@ var OFFLINE_URL = '/offline.html';
 var QUIET_URL = '/quiet-sync.html';
 var PRECACHE = [OFFLINE_URL, QUIET_URL, '/manifest.json', '/icons/icon-192.png', '/icons/apple-touch-icon.png'];
 var QUIET_PRIMARY = ['/dashboard', '/accounts', '/transactions', '/reports', '/analysis', '/insights', '/budgets', '/goals', '/scheduled', '/settings'];
+var QUIET_OWN_PRIMARY = QUIET_PRIMARY.concat('/budgets/plan');
 var PARTNER_PRIMARY = QUIET_PRIMARY.map(function (path) { return '/partner' + path; });
 
 // How long a visited page waits for the network before the saved copy is
@@ -669,7 +670,7 @@ function refreshQuiet(data, keepAlive) {
       // Keep the existing build intact until the same refresh can populate
       // the full set of primary pages from the new deployment.
       var base = DEV ? '/pb-preview' : '';
-      var primary = QUIET_PRIMARY.map(function (path) { return base + path; });
+      var primary = QUIET_OWN_PRIMARY.map(function (path) { return base + path; });
       return refreshQuiet({
         user: data.user, pages: [...new Set([...(data.pages || []), ...primary])], required: primary,
         afterWrite: data.afterWrite,
@@ -1013,7 +1014,7 @@ self.addEventListener('message', function (event) {
       }
       if (!pageKey(url)) return { ok: false };
       var base = DEV ? '/pb-preview' : '';
-      var pages = [...new Set([url.pathname + url.search, ...QUIET_PRIMARY.map(function (path) { return base + path; })])];
+      var pages = [...new Set([url.pathname + url.search, ...QUIET_OWN_PRIMARY.map(function (path) { return base + path; })])];
       return enqueueQuietRefresh({ user: meta.user, pages: pages, required: pages }, keepAlive);
     }).then(reply, function () { reply({ ok: false }); }));
 

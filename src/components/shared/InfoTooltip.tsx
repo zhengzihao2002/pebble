@@ -24,12 +24,13 @@ interface InfoTooltipProps {
   children: React.ReactNode;
   pressOnly?: boolean;
   width?: number;
+  trigger?: React.ReactNode;
 }
 
 const GAP = 8;
 const EDGE = 8;
 
-export function InfoTooltip({ label, children, pressOnly = false, width = 264 }: InfoTooltipProps) {
+export function InfoTooltip({ label, children, pressOnly = false, width = 264, trigger }: InfoTooltipProps) {
   const [open, setOpen] = useState(false);
   const [root, setRoot] = useState<HTMLElement | null>(null);
   const [hoverCapable, setHoverCapable] = useState(false);
@@ -146,7 +147,10 @@ export function InfoTooltip({ label, children, pressOnly = false, width = 264 }:
         aria-expanded={open}
         aria-describedby={open ? id : undefined}
         onClick={() => setOpen((v) => !v)}
-        onFocus={pressOnly ? undefined : () => setOpen(true)}
+        onFocus={pressOnly ? undefined : event => {
+          if (trigger === undefined || event.currentTarget.matches(':focus-visible')) setOpen(true);
+        }}
+        onBlur={trigger === undefined ? undefined : () => setOpen(false)}
         {...hoverProps}
         style={{
           display: 'inline-flex',
@@ -154,16 +158,16 @@ export function InfoTooltip({ label, children, pressOnly = false, width = 264 }:
           justifyContent: 'center',
           background: 'none',
           border: 'none',
-          padding: 2,
+          padding: trigger === undefined ? 2 : 0,
           minWidth: pressOnly ? 28 : undefined,
           minHeight: pressOnly ? 26 : undefined,
-          marginLeft: 4,
-          color: 'var(--ink-soft)',
+          marginLeft: trigger === undefined ? 4 : 0,
+          color: trigger === undefined ? 'var(--ink-soft)' : 'inherit',
           verticalAlign: 'middle',
-          lineHeight: 0,
+          lineHeight: trigger === undefined ? 0 : 'inherit',
         }}
       >
-        <Info size={13} />
+        {trigger ?? <Info size={13} />}
       </button>
       {/* Rendered in place if .pebble-root is somehow missing - clipping is a
           better failure than an invisible explanation. */}

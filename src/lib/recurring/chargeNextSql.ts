@@ -42,6 +42,8 @@ export interface ChargeNextSqlArgs {
   transactionDate: Ymd;
   /** Explicit early-payment text choice; never changes transaction_date. */
   textDate?: Ymd;
+  /** Literal text for this transaction only. */
+  descriptionOverride?: string;
   /** The rule as the caller read it - the compare-and-set expectation. */
   expected: {
     materializedThrough: Ymd | null;
@@ -73,9 +75,11 @@ export function chargeNextStatement(sql: NeonQueryFunction<false, false>, a: Cha
 
   // Render the description returned by the locked update, not a stale JS copy.
   // No DB function or migration: all token patterns and replacements are bound values.
-  let description = sql`upd.description`;
-  for (const [token, value] of Object.entries(scheduledTextValues(a.textDate ?? a.transactionDate))) {
-    description = sql`regexp_replace(${description}, ${shortcutPattern(token)}, ${value}, 'gi')`;
+  let description = a.descriptionOverride === undefined ? sql`upd.description` : sql`${a.descriptionOverride}::text`;
+  if (a.descriptionOverride === undefined) {
+    for (const [token, value] of Object.entries(scheduledTextValues(a.textDate ?? a.transactionDate))) {
+      description = sql`regexp_replace(${description}, ${shortcutPattern(token)}, ${value}, 'gi')`;
+    }
   }
 
   return a.kind === 'expense'

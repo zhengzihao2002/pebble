@@ -9,7 +9,9 @@ import { categoryLabel } from '@/lib/i18n/enumLabels';
 import { INTL_LOCALE } from '@/lib/i18n/locale';
 import { useTranslation } from '@/lib/i18n/useTranslation';
 import { parseDescription } from '@/lib/transactionDescription';
-import type { UpcomingMonth, UpcomingItem } from '@/lib/analysis/upcoming';
+import { upcomingTotalsByDate, type UpcomingMonth, type UpcomingItem } from '@/lib/analysis/upcoming';
+import { InfoTooltip } from '@/components/shared/InfoTooltip';
+import { usePebbleStore } from '@/store/usePebbleStore';
 
 const MAX_ROWS = 6;
 
@@ -23,12 +25,15 @@ const MAX_ROWS = 6;
  * Every item is still listed: past six in a month, the rest open in place
  * with "Show N more". The description is no longer one run-together line -
  * title and note come from parseDescription, the same split every other list
- * uses. As on the Dashboard, no running or projected balance is shown.
+ * uses. Where balances are visible, amounts can explain the projected balance.
  */
-export function UpcomingTimeline({ months, categoryMeta }: { months: UpcomingMonth[]; categoryMeta: CategoryMeta }) {
+export function UpcomingTimeline({ months, categoryMeta, balance }: { months: UpcomingMonth[]; categoryMeta: CategoryMeta; balance?: number }) {
   const { d, t, locale } = useTranslation();
   const x = d.ux.analysis;
   const [open, setOpen] = useState<Record<string, boolean>>({});
+
+  const privateOn = usePebbleStore(state => state.privacyOn);
+  const totals = upcomingTotalsByDate(months);
 
   const row = (it: UpcomingItem, i: number) => {
     const meta = categoryMeta[it.category];
@@ -37,6 +42,9 @@ export function UpcomingTimeline({ months, categoryMeta }: { months: UpcomingMon
     const dt = parseLocalDate(it.date);
     const { title, description } = parseDescription(it.description);
     const income = it.kind !== 'expense';
+    const through = totals.get(it.date);
+    const amount = <>{income ? '+' : '−'}<RollingAmount value={formatCurrency(Math.abs(it.amount))} /></>;
+    const forecast = locale === 'zh' ? '当日预计余额' : 'Estimated balance by date';
     return (
       <li key={`${it.ruleId}-${it.date}-${i}`} className="pb-ana-up-row">
         <span className="pb-ana-up-date" aria-label={dt.toLocaleDateString(INTL_LOCALE[locale], { weekday: 'long', month: 'long', day: 'numeric' })}>
@@ -57,7 +65,13 @@ export function UpcomingTimeline({ months, categoryMeta }: { months: UpcomingMon
           )}
         </span>
         <span className="font-mono-tab pb-ana-up-amt" style={{ color: income ? 'var(--income)' : 'var(--expense)' }}>
-          {income ? '+' : '−'}<RollingAmount value={formatCurrency(Math.abs(it.amount))} />
+          {balance !== undefined && through && !privateOn ? (
+            <InfoTooltip label={`${forecast} · ${it.date} · ${formatCurrency(it.amount)}`} width={340} trigger={amount}>
+              <strong style={{ fontSize: '1rem' }}>{forecast} · {formatCurrency(balance + through.income - through.expenses)}</strong>
+              <div>{locale === 'zh' ? '当前余额 + 计划收入 − 计划支出' : 'Current balance + scheduled income − scheduled charges'}</div>
+              <div className="font-mono-tab">{formatCurrency(balance)} + {formatCurrency(through.income)} − {formatCurrency(through.expenses)}</div>
+            </InfoTooltip>
+          ) : amount}
         </span>
       </li>
     );

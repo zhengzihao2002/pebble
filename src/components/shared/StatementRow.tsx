@@ -3,7 +3,7 @@ import { canSeePartnerBalances } from '@/lib/partner';
 import { usePartnerView } from '@/components/partner/PartnerViewContext';
 
 import { RollingAmount, RollingMoneyText } from '@/components/shared/RollingAmount';
-import { useEffect, useState, type KeyboardEvent } from 'react';
+import { useContext, useEffect, useState, type KeyboardEvent } from 'react';
 import { Banknote, SlidersHorizontal, CircleHelp, CreditCard, Landmark, Coins } from 'lucide-react';
 import type { CategoryMeta, LedgerRecord } from '@/types';
 import type { Account } from '@/lib/data/mappers';
@@ -12,6 +12,7 @@ import { useTranslation } from '@/lib/i18n/useTranslation';
 import { categoryLabel } from '@/lib/i18n/enumLabels';
 import { highlight as markHits } from '@/components/transactions/highlight';
 import { BalanceFigure } from '@/components/transactions/BalanceFigure';
+import { TransactionSelectionContext } from '@/components/transactions/TransactionSelectionContext';
 import { TransactionIcon } from './TransactionIcon';
 
 // Rows are selectable text now that long-press is gone, so a drag that ends
@@ -63,6 +64,9 @@ export function StatementRow({
   // Adjustments have no category. They are manual balance corrections, so
   // they get their own icon and a neutral treatment rather than being coloured
   // as income or spending.
+  const selection = useContext(TransactionSelectionContext);
+  const selectable = txn.type === 'income' || (txn.type === 'expense' && !txn.creditCardPayoff);
+  const selected = selectable && selection?.ids.has(txn.id);
   const isAdjustment = txn.type === 'adjustment';
   const meta = isAdjustment ? undefined : categoryMeta[txn.category];
   // No category at all: only a not-yet-imported row in the CSV import preview,
@@ -153,7 +157,13 @@ export function StatementRow({
     setHoverPos({ x, y });
   };
 
-  const open = () => { if (!hasTextSelection()) onOpenDetail(txn); };
+  const open = (modified = false) => {
+    if (selectable && selection && (selection.active || modified)) {
+      selection.toggle(txn);
+    } else if (!hasTextSelection()) {
+      onOpenDetail(txn);
+    }
+  };
 
   // Enter or Space opens the row, like a button. Up/Down move between rows of
   // the same list, so a long statement can be walked without Tab-ing through
@@ -162,7 +172,7 @@ export function StatementRow({
     if (e.target !== e.currentTarget) return;
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
-      open();
+      open(e.metaKey || e.ctrlKey);
     } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       const list = e.currentTarget.closest('.pb-txn-stmt');
       if (!list) return;
@@ -213,10 +223,12 @@ export function StatementRow({
   return (
     <div
       className="txn-row-interactive"
+      data-batch-selected={selected || undefined}
       style={{ borderBottom: '1px solid var(--line)' }}
     >
     <div
-      onClick={open}
+      onClick={event => open(event.metaKey || event.ctrlKey)}
+      aria-pressed={keyboard && selectable && selection?.active ? Boolean(selected) : undefined}
       role={keyboard ? 'button' : undefined}
       tabIndex={keyboard ? 0 : undefined}
       onKeyDown={keyboard ? onKeyDown : undefined}

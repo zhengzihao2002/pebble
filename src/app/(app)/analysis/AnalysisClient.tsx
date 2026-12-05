@@ -672,7 +672,7 @@ export function AnalysisClient({ transactions, categories, budgets, rules, total
                         {upcoming.incomeTotal > 0 && <span className="is-in" style={{ flexGrow: upcoming.incomeTotal }} />}
                       </span>
                     )}
-                    <UpcomingTimeline months={upcoming.months} categoryMeta={categoryMeta} />
+                    <UpcomingTimeline months={upcoming.months} categoryMeta={categoryMeta} balance={showBalances ? totalBalance : undefined} />
                   </>
                 )}
               </section>

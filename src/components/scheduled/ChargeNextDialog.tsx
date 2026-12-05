@@ -43,6 +43,11 @@ export function ChargeNextDialog({ rule, plan, mode, onClose, onComplete }: Char
   const skipping = mode === 'skip';
   const [textDateBasis, setTextDateBasis] = useState<'processed' | 'scheduled' | null>(null);
   const needsTextDateChoice = !skipping && plan.early && expandScheduledText(rule.description, plan.transactionDate) !== rule.description;
+  const [descriptionOverride, setDescriptionOverride] = useState<string | undefined>();
+  const [transactionDate, setTransactionDate] = useState<string>(plan.transactionDate);
+  const defaultDescription = expandScheduledText(rule.description, textDateBasis === 'scheduled' ? plan.occurrenceDate : transactionDate || plan.transactionDate);
+  const description = descriptionOverride ?? defaultDescription;
+  const invalid = !skipping && (!transactionDate || (descriptionOverride !== undefined && !descriptionOverride.trim()));
   const [saving, setSaving] = useState(false);
   const [done, setDone] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -54,7 +59,7 @@ export function ChargeNextDialog({ rule, plan, mode, onClose, onComplete }: Char
   const occurrence = formatDate(plan.occurrenceDate, locale);
 
   const confirm = async () => {
-    if (saving || done || (needsTextDateChoice && !textDateBasis)) return;
+    if (saving || done || invalid || (needsTextDateChoice && !textDateBasis && descriptionOverride === undefined)) return;
     setSaving(true);
     setError(null);
     const deferPageRefresh = quietSyncIsPaused();
@@ -64,6 +69,8 @@ export function ChargeNextDialog({ rule, plan, mode, onClose, onComplete }: Char
         ...occurrence,
         textDateBasis: textDateBasis ?? 'processed',
         expectedTransactionDate: plan.transactionDate,
+        descriptionOverride,
+        transactionDateOverride: transactionDate === plan.transactionDate ? undefined : transactionDate,
       });
     if (result.ok) await refreshAfterSave(skipping ? 'schedule' : 'transaction', { refreshCurrent: deferPageRefresh });
     setSaving(false);
@@ -116,9 +123,6 @@ export function ChargeNextDialog({ rule, plan, mode, onClose, onComplete }: Char
               <p className="pb-sched-charge-what pb-tnum">
                 <CalendarCheck size={15} aria-hidden="true" />{t(skipping ? x.skip.what : x.chargeWhat, { date: occurrence })}
               </p>
-              {!skipping && <p className="pb-tnum">
-                {plan.early ? x.chargeRecordedToday : t(x.chargeRecordedOn, { date: formatDate(plan.transactionDate, locale) })}
-              </p>}
               <p className="pb-tnum">
                 {plan.nextAfter && !plan.finishesRule
                   ? t(skipping ? x.skip.next : x.chargeThenNext, { date: formatDate(plan.nextAfter, locale) })
@@ -128,9 +132,9 @@ export function ChargeNextDialog({ rule, plan, mode, onClose, onComplete }: Char
             {needsTextDateChoice && <fieldset className="pb-sched-shortcut-options" disabled={saving}>
               <legend>{x.shortcutDateQuestion}</legend>
               {(['processed', 'scheduled'] as const).map(basis => {
-                const date = basis === 'processed' ? plan.transactionDate : plan.occurrenceDate;
+                const date = basis === 'processed' ? transactionDate || plan.transactionDate : plan.occurrenceDate;
                 return <label key={basis}>
-                  <input type="radio" name="shortcut-date" value={basis} checked={textDateBasis === basis} onChange={() => setTextDateBasis(basis)} />
+                  <input type="radio" name="shortcut-date" value={basis} checked={textDateBasis === basis} onChange={() => { setTextDateBasis(basis); setDescriptionOverride(undefined); }} />
                   <strong>{basis === 'processed' ? x.shortcutDateToday : x.shortcutDateScheduled} · {formatDate(date, locale)}</strong>
                   <span className="pb-sched-shortcut-text">{expandScheduledText(rule.description, date)}</span>
                 </label>;
@@ -138,13 +142,25 @@ export function ChargeNextDialog({ rule, plan, mode, onClose, onComplete }: Char
               <p>{x.shortcutDateNote}</p>
             </fieldset>}
 
+            {!skipping && <fieldset className="pb-sched-shortcut-options" disabled={saving || done}>
+              <legend>{locale === 'zh' ? '仅编辑本次交易' : 'This transaction only'}</legend>
+              <label>
+                <span>{locale === 'zh' ? '描述' : 'Description'}</span>
+                <textarea rows={3} maxLength={2000} value={description}
+                  onChange={event => setDescriptionOverride(event.target.value)} />
+              </label>
+              <label>
+                <span>{locale === 'zh' ? '入账日期' : 'Transaction date'}</span>
+                <input type="date" value={transactionDate} onChange={event => setTransactionDate(event.target.value)} />
+              </label>
+            </fieldset>}
           </div>
 
           <div className="pb-modal-foot">
             <ActionError message={error} kind={errorKind} onRetry={() => void confirm()} busy={saving} />
             <div style={{ display: 'flex', gap: '0.5rem' }}>
               <button type="button" onClick={close} disabled={saving} className="pill pb-sched-charge-btn">{x.chargeCancel}</button>
-              <button type="button" onClick={() => void confirm()} disabled={saving || done || (needsTextDateChoice && !textDateBasis)} className="btn-primary pb-sched-charge-btn" style={{ opacity: saving ? 0.6 : 1 }}>
+              <button type="button" onClick={() => void confirm()} disabled={saving || done || invalid || (needsTextDateChoice && !textDateBasis && descriptionOverride === undefined)} className="btn-primary pb-sched-charge-btn" style={{ opacity: saving ? 0.6 : 1 }}>
                 {skipping ? (saving ? x.skip.saving : x.skip.confirm) : (saving ? x.chargeCharging : x.chargeConfirm)}
               </button>
             </div>

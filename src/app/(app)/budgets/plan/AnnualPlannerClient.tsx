@@ -44,7 +44,7 @@ export function AnnualPlannerClient({ data, categories, transactions, today, rec
   data: AnnualPlannerData; categories: CategoryItem[]; transactions: Transaction[]; today: string; recurringRules?: RecurringRule[];
 }) {
   const { d, t } = useTranslation();
-  const { refreshAfterWrite } = useQuietSync();
+  const { refreshAfterSave } = useQuietSync();
   const x = d.ux.annualBudgets;
   const router = useRouter();
   const year = data.year + 1;
@@ -97,8 +97,9 @@ export function AnnualPlannerClient({ data, categories, transactions, today, rec
     // Keep the editable snapshot aligned with today's category IDs. Historical
     // snapshots may still contain deleted categories, and new ones start at zero.
     const currentBase = Object.fromEntries(categories.map(c => [c.id, baseAmounts[c.id] ?? 0]));
+    const deferPageRefresh = quietSyncIsPaused();
     const result = await callMutation(saveAnnualPlanAction, { year, timeZone: data.timeZone, state: 'scheduled',
-      revision: savedPlan?.revision ?? null, amounts, baseAmounts: currentBase });
+      revision: savedPlan?.revision ?? null, amounts, baseAmounts: currentBase, deferPageRefresh });
     setSaving(false); setReview(null);
     if (!result.ok) {
       const reason = 'reason' in result ? result.reason : null;
@@ -109,13 +110,14 @@ export function AnnualPlannerClient({ data, categories, transactions, today, rec
     setSavedPlan(result.plan);
     if (result.plan) { setValues(amountStrings(categories, result.plan.amounts)); setBaseAmounts(result.plan.baseAmounts); }
     setNotice(x.savedSchedule);
-    refreshAfterWrite();
-    if (!quietSyncIsPaused()) router.refresh();
+    await refreshAfterSave('budget', { refreshCurrent: deferPageRefresh });
+    if (!deferPageRefresh) router.refresh();
   };
   const cancel = async () => {
     if (saving || !savedPlan || !checkYear()) return;
     setSaving(true); setError(null); setNotice(null);
-    const result = await callMutation(cancelAnnualPlanAction, year, savedPlan.revision);
+    const deferPageRefresh = quietSyncIsPaused();
+    const result = await callMutation(cancelAnnualPlanAction, year, savedPlan.revision, deferPageRefresh);
     setSaving(false); setReview(null);
     if (!result.ok) {
       const reason = 'reason' in result ? result.reason : null;
@@ -126,8 +128,8 @@ export function AnnualPlannerClient({ data, categories, transactions, today, rec
     setSavedPlan(result.plan); setValues(amountStrings(categories, result.plan?.amounts ?? data.currentAmounts));
     setBaseAmounts(result.plan?.baseAmounts ?? data.currentAmounts);
     setNotice(x.canceled);
-    refreshAfterWrite();
-    if (!quietSyncIsPaused()) router.refresh();
+    await refreshAfterSave('budget', { refreshCurrent: deferPageRefresh });
+    if (!deferPageRefresh) router.refresh();
   };
 
 

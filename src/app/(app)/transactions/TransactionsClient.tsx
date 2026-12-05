@@ -24,6 +24,7 @@ import { StatTab } from '@/components/shared/StatTab';
 import { InfoTooltip } from '@/components/shared/InfoTooltip';
 import type { SelectFieldOption } from '@/components/shared/SelectField';
 import { MonthNavigator, type MonthChip } from '@/components/transactions/MonthNavigator';
+import { TransactionSelection, TransactionSelectionButton } from '@/components/transactions/TransactionSelection';
 import { StatementList, DayGroups, LedgerHead, type StatementEntry } from '@/components/transactions/StatementList';
 import { GhostActivity } from '@/components/transactions/GhostActivity';
 import { TodayLedger } from '@/components/transactions/TodayLedger';
@@ -429,7 +430,7 @@ export function TransactionsClient({
     }
   };
 
-  return (
+  const page = (
     <div ref={pageRef} className="pb-txn-page" data-layout-path="/transactions">
       {/* The left pane on a wide Mac (its own 'content' container so
           the five-figure tiers and the ledger stacking follow the rail's
@@ -526,6 +527,8 @@ export function TransactionsClient({
           }}
         />
 
+        <TransactionSelectionButton />
+
         {/* Keep the statement mounted as months change. Recreating it replayed
             a fade and sideways slide on the entire card and its glow. */}
         <div ref={statementRef} data-pb-resize-reset={monthPrefix} data-pb-resize-transition={monthSelection.direction || undefined}>
@@ -614,4 +617,5 @@ export function TransactionsClient({
       )}
     </div>
   );
+  return partner ? page : <TransactionSelection transactions={transactions} accounts={accounts}>{page}</TransactionSelection>;
 }

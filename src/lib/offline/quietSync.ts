@@ -4,6 +4,7 @@ export const QUIET_SYNC_PAGES = [
   '/dashboard', '/accounts', '/transactions', '/reports', '/analysis',
   '/insights', '/budgets', '/goals', '/scheduled', '/settings',
 ];
+export const QUIET_SYNC_OWN_PAGES = [...QUIET_SYNC_PAGES, '/budgets/plan'];
 
 export const QUIET_SYNC_MAX_AGE_HOURS = 8;
 export const QUIET_SYNC_MAX_AGE_MS = QUIET_SYNC_MAX_AGE_HOURS * 60 * 60 * 1000;
@@ -32,7 +33,7 @@ export const QUIET_SYNC_RELOAD_PREINIT = `try{
   var nav=performance.getEntriesByType('navigation')[0], sw=navigator.serviceWorker;
   var prefs=owner&&JSON.parse(localStorage.getItem(${JSON.stringify(prefix)}+owner)||'null');
   if(prefs?.enabled===true&&build&&sw&&nav?.type==='reload'&&!nav.workerStart&&!sw.controller&&!window.pebbleQuietReload){
-    var primary=${JSON.stringify(QUIET_SYNC_PAGES)}, path=location.pathname;
+    var primary=${JSON.stringify(QUIET_SYNC_OWN_PAGES)}, path=location.pathname;
     var pages=primary.includes(path)||path==='/budgets/plan'?Array.from(new Set([path+location.search].concat(primary))):primary;
     var command=pair?{type:'QUIET_PARTNER_REFRESH',user:owner,pair:pair,reloadBuild:build}:{type:'QUIET_REFRESH',user:owner,pages:pages,required:pages,build:build,afterWrite:true,reloadBuild:build};
     window.pebbleQuietReload={owner:owner,pair:pair,result:sw.getRegistration().then(function(reg){

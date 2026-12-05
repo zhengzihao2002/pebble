@@ -1,3 +1,27 @@
+/* Batch selection is available above the statement and on modified row clicks. */
+.pebble-root .pb-txn-selection-entry { display: flex; justify-content: flex-end; margin-block-end: .6rem; }
+.pebble-root .pb-txn-selection-entry .pill { display: inline-flex; align-items: center; gap: .45rem; }
+.pebble-root .txn-row-interactive[data-batch-selected] {
+  background: color-mix(in srgb, var(--pine) 14%, var(--mist));
+  box-shadow: inset 3px 0 var(--pine);
+}
+.pebble-root .pb-txn-selection {
+  position: fixed; z-index: 20; inset-inline-end: max(1rem, env(safe-area-inset-right));
+  bottom: max(1rem, env(safe-area-inset-bottom)); width: min(27rem, calc(100% - 2rem));
+  padding: 1rem; background: var(--mist); box-shadow: var(--shadow-float, var(--shadow));
+}
+@media (max-width: 759px) {
+  .pebble-root .pb-txn-selection { bottom: calc(5.5rem + env(safe-area-inset-bottom)); }
+}
+.pebble-root .pb-txn-selection-head { display: flex; align-items: flex-start; justify-content: space-between; gap: .75rem; }
+.pebble-root .pb-txn-selection-totals { display: flex; flex-wrap: wrap; gap: .25rem .75rem; margin-top: .25rem; font-size: .83rem; }
+.pebble-root .pb-txn-selection-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .65rem; }
+.pebble-root .pb-txn-selection-actions button { display: inline-flex; align-items: center; gap: .35rem; }
+.pebble-root .pb-txn-selection-delete { color: var(--expense); border-color: currentColor; }
+.pebble-root .pb-txn-batch-fields, .pebble-root .pb-txn-batch-fields label { display: grid; gap: .6rem; }
+.pebble-root .pb-txn-batch-fields select, .pebble-root .pb-txn-batch-fields input { width: 100%; padding: .55rem; border: 1px solid var(--line); border-radius: .6rem; }
+.pebble-root .pb-txn-selection p { margin: .45rem 0 0; font-size: .85rem; }
+
 /* Redesign: transactions. Loaded after globals.css and kit.css (src/app/layout.tsx). */
 
 /* ============================================================

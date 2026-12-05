@@ -11,7 +11,7 @@ import { isServerReachable, onlineServerSnapshot, readOffline, subscribeConnecti
 import { tellWorkerWho } from '@/lib/offline/serviceWorker';
 import { saveSnapshot } from '@/lib/offline/queueStore';
 import {
-  QUIET_SYNC_PAGES, isQuietSyncDue, isQuietSyncLaunch, readQuietReloadSync, readQuietRestoreSignals, takeQuietNavigationMarker, quietWorkerCommand, readQuietPreference, subscribeQuietPreference, writeQuietPreference, type QuietWorkerStatus,
+  QUIET_SYNC_PAGES, QUIET_SYNC_OWN_PAGES, isQuietSyncDue, isQuietSyncLaunch, readQuietReloadSync, readQuietRestoreSignals, takeQuietNavigationMarker, quietWorkerCommand, readQuietPreference, subscribeQuietPreference, writeQuietPreference, type QuietWorkerStatus,
 } from '@/lib/offline/quietSync';
 
 type SaveKind = 'goal' | 'schedule' | 'transaction' | 'budget';
@@ -171,7 +171,7 @@ export function QuietSyncProvider({ userId, pair, children }: { userId: string; 
     if (!(await isServerReachable())) return false;
     if (!pair) await tellWorkerWho(userId);
     const onSavedView = isSavedView(location.pathname, pair);
-    const required = [...new Set([...(onSavedView ? [activeRoute()] : []), ...QUIET_SYNC_PAGES])];
+    const required = [...new Set([...(onSavedView ? [activeRoute()] : []), ...(pair ? QUIET_SYNC_PAGES : QUIET_SYNC_OWN_PAGES)])];
     const [{ result, downloaded }, viewResult] = await Promise.all([
       quietWorkerCommand(pair ? { type: 'QUIET_PARTNER_REFRESH', user: userId, pair }
         : { type: 'QUIET_REFRESH', user: userId, pages: required, required, build: BUILD_ID, afterWrite })
@@ -301,7 +301,7 @@ export function QuietSyncProvider({ userId, pair, children }: { userId: string; 
     const route = activeRoute();
     const primary = savedView[kind];
     const pathname = location.pathname;
-    const required = [...new Set([primary, ...QUIET_SYNC_PAGES])];
+    const required = [...new Set([primary, ...QUIET_SYNC_OWN_PAGES])];
     const pages = [...new Set([
       ...required,
       ...(required.includes(pathname) || pathname === '/budgets/plan' ? [route] : []),

@@ -2062,6 +2062,8 @@ export interface ChargeNextRecurringInput extends RecurringWriteOptions {
   expectedOccurrence: string;
   textDateBasis?: 'processed' | 'scheduled';
   expectedTransactionDate?: string;
+  descriptionOverride?: string;
+  transactionDateOverride?: string;
 }
 
 export type ChargeNextRecurringResult =
@@ -2134,10 +2136,17 @@ async function chargeNextRecurring(
       return fail('This schedule has changed, so that payment can no longer be charged. Check it and try again.', 'validation') as Extract<ActionResult, { ok: false }>;
     }
 
+    const description = input.descriptionOverride;
+    const date = input.transactionDateOverride;
+    if ((description !== undefined && (typeof description !== 'string' || !description.trim() || description.length > 2000))
+      || (date !== undefined && (typeof date !== 'string' || !isYmd(date) || date > today))) {
+      return fail('Enter a description and a valid transaction date on or before today.', 'validation', 'validation.dateFormat');
+    }
+
     const id = rule.id;
     const txId = generateTransId();
     const occ = plan.occurrenceDate;
-    const txDate = plan.transactionDate;
+    const txDate = (date ?? plan.transactionDate) as typeof plan.transactionDate;
     const expectedMark = rule.materializedThrough;
 
     // One statement: compare-and-set the rule's mark AND insert the row (see
@@ -2150,6 +2159,7 @@ async function chargeNextRecurring(
       occurrenceDate: occ,
       transactionDate: txDate,
       textDate: plan.early && input.textDateBasis === 'scheduled' ? occ : txDate,
+      descriptionOverride: description?.trim(),
       newMaterializedThrough: plan.newMaterializedThrough,
       expected: {
         materializedThrough: expectedMark,
@@ -2424,6 +2434,67 @@ export const getCategoriesAction = withSessionUser(loadCategories);
 export const getFrequentCategoriesAction = withSessionUser(loadFrequentCategories);
 export const updateTransactionAction = withSessionUser(updateTransaction);
 export const deleteTransactionAction = withSessionUser(deleteTransaction);
+
+interface BatchTransactionInput {
+  rows: { id: string; type: 'expense' | 'income'; accountId: string; date: string }[];
+  change: { kind: 'delete' } | { kind: 'edit'; accountId?: string; date?: string };
+  deferPageRefresh?: boolean;
+}
+
+type BatchTransactionResult = ActionFailure | {
+  ok: true;
+  applied: string[];
+  failures: { id: string; failure: ActionFailure }[];
+};
+
+async function changeTransactions(userId: string, input: BatchTransactionInput): Promise<BatchTransactionResult> {
+  const { rows, change } = input ?? {};
+  if (!Array.isArray(rows) || rows.length < 1 || rows.length > 100
+    || rows.some(row => !row || typeof row.id !== 'string' || !row.id || row.id.length > 64
+      || typeof row.accountId !== 'string' || typeof row.date !== 'string' || !isYmd(row.date)
+      || (row.type !== 'income' && row.type !== 'expense'))
+    || new Set(rows.map(row => row.id)).size !== rows.length
+    || (change?.kind !== 'delete' && (change?.kind !== 'edit'
+      || (!change.accountId && !change.date)
+      || (change.accountId !== undefined && (typeof change.accountId !== 'string' || !change.accountId || change.accountId.length > 64))
+      || (change.date !== undefined && (typeof change.date !== 'string' || !isYmd(change.date)))))) {
+    return fail('Select up to 100 transactions and a valid change.', 'validation') as ActionFailure;
+  }
+
+  const applied: string[] = [];
+  const failures: { id: string; failure: ActionFailure }[] = [];
+  // Apply each row through the regular transaction checks. Stop short of
+  // claiming all-or-nothing success when some rows cannot be changed.
+  for (const row of rows) {
+    try {
+      const table = row.type === 'expense' ? expense : income;
+      const [current] = await db.select({
+        description: table.description, category: table.category, accountId: table.accountId, date: table.transactionDate,
+        tag: row.type === 'expense' ? sql<string>`${expense.tag}` : sql<string>`''`,
+        paid: row.type === 'expense' ? sql<boolean>`${expense.creditCardPayoff} IS NOT NULL` : sql<boolean>`false`,
+      }).from(table).where(and(eq(table.userId, userId), eq(table.id, row.id))).limit(1);
+
+      if (!current || current.accountId !== row.accountId || current.date !== row.date || current.paid) {
+        failures.push({ id: row.id, failure: fail('This transaction changed or is linked to a card payment. Review it individually.', 'validation') as ActionFailure });
+        continue;
+      }
+
+      const result = change.kind === 'delete'
+        ? await deleteTransaction(userId, { id: row.id, type: row.type, deferPageRefresh: true })
+        : await updateTransaction(userId, {
+          id: row.id, type: row.type, description: current.description, category: current.category, tag: current.tag ?? '',
+          accountId: change.accountId ?? current.accountId, date: change.date, deferPageRefresh: true,
+        });
+      if (result.ok) applied.push(row.id);
+      else failures.push({ id: row.id, failure: result });
+    } catch (error) {
+      failures.push({ id: row.id, failure: handleUnexpected('changeTransactionsAction', error) as ActionFailure });
+    }
+  }
+  if (applied.length && input.deferPageRefresh !== true) revalidateAll();
+  return { ok: true, applied, failures };
+}
+export const changeTransactionsAction = withSessionUser(changeTransactions);
 /**
  * Moves money between two accounts.
  *

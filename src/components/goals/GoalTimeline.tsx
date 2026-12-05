@@ -51,10 +51,11 @@ function addDaysYmd(ymd: string, days: number): string {
  * Rings are ratios of money, so they blur in privacy mode (pb-chart-fill);
  * every amount wears .font-mono-tab. Goal names are user data.
  */
-export function GoalTimeline({ goals, today, onDismiss, unallocated, onQuietDelete }: {
+export function GoalTimeline({ goals, today, onDismiss, onRecord, unallocated, onQuietDelete }: {
   goals: Goal[];
   today: string | null;
   onDismiss: (goal: Goal) => void;
+  onRecord: (goal: Goal) => void;
   unallocated?: number;
   onQuietDelete?: (id: string) => void;
 }) {
@@ -71,8 +72,8 @@ export function GoalTimeline({ goals, today, onDismiss, unallocated, onQuietDele
 
   return (
     <>
-      <TimelineWide goals={goals} today={today} onEdit={setEditing} onAdd={setAdding} onDismiss={onDismiss} />
-      <TimelineNarrow goals={goals} today={today} onEdit={setEditing} onAdd={setAdding} onDismiss={onDismiss} />
+      <TimelineWide goals={goals} today={today} onEdit={setEditing} onAdd={setAdding} onDismiss={onDismiss} onRecord={onRecord} />
+      <TimelineNarrow goals={goals} today={today} onEdit={setEditing} onAdd={setAdding} onDismiss={onDismiss} onRecord={onRecord} />
       {editing && <GoalModal goal={editing} onQuietDelete={onQuietDelete} onClose={() => setEditing(null)} />}
       {adding && <AddToGoalModal goal={adding} unallocated={unallocated} onClose={() => setAdding(null)} />}
     </>
@@ -85,6 +86,7 @@ interface PartProps {
   onEdit: (g: Goal) => void;
   onAdd: (g: Goal) => void;
   onDismiss: (g: Goal) => void;
+  onRecord: (g: Goal) => void;
 }
 
 // blur: wrap the ring in pb-chart-fill so privacy mode blurs it. Off for
@@ -103,7 +105,7 @@ function GoalRing({ goal, size, blur = true }: { goal: Goal; size: number; blur?
   );
 }
 
-function TimelineWide({ goals, today, onEdit, onAdd, onDismiss }: PartProps) {
+function TimelineWide({ goals, today, onEdit, onAdd, onDismiss, onRecord }: PartProps) {
   const { d, t, locale } = useTranslation();
   const ux = d.ux.goals;
   const plotRef = useRef<HTMLDivElement>(null);
@@ -244,6 +246,7 @@ function TimelineWide({ goals, today, onEdit, onAdd, onDismiss }: PartProps) {
             {isReached(selected) ? (
               <>
                 <span className="pb-goal-done"><Check size={15} aria-hidden="true" />{d.goalCard.goalReached}</span>
+                <button type="button" className="pill pb-goals-tl-action" onClick={() => onRecord(selected)}>{d.addTxn.title}</button>
                 <GoalDismissButton name={selected.name} onClick={() => onDismiss(selected)} />
               </>
             ) : (
@@ -299,7 +302,7 @@ function GoalFacts({ goal, today, compact = false }: { goal: Goal; today: string
   );
 }
 
-function TimelineNarrow({ goals, today, onEdit, onAdd, onDismiss }: PartProps) {
+function TimelineNarrow({ goals, today, onEdit, onAdd, onDismiss, onRecord }: PartProps) {
   const { d, t, locale } = useTranslation();
   const ux = d.ux.goals;
   const sorted = goals.slice().sort((a, b) => {
@@ -358,7 +361,7 @@ function TimelineNarrow({ goals, today, onEdit, onAdd, onDismiss }: PartProps) {
                       <GoalFacts goal={g} today={today} compact />
                       <ChevronRight size={16} className="pb-goals-tl-chev" aria-hidden="true" />
                     </button>
-                    {reached ? <GoalDismissButton name={g.name} onClick={() => onDismiss(g)} compact /> : (
+                    {reached ? <><button type="button" className="pill pb-goals-tl-action" onClick={() => onRecord(g)}>{d.addTxn.title}</button><GoalDismissButton name={g.name} onClick={() => onDismiss(g)} compact /></> : (
                       <button
                         type="button" className="icon-btn pb-goals-tl-add"
                         aria-label={t(ux.addAmountTo, { name: g.name })}

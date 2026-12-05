@@ -34,6 +34,8 @@ import { makeClientId } from '@/lib/offline/clientId';
 
 interface AddTransactionModalProps {
   onClose: () => void;
+  initialExpense?: { title: string; amount: number };
+  onSaved?: () => void;
 }
 
 /**
@@ -60,7 +62,7 @@ interface AddTransactionModalProps {
  */
 const FORM_ID = 'add-txn-form';
 
-export function AddTransactionModal({ onClose }: AddTransactionModalProps) {
+export function AddTransactionModal({ onClose, initialExpense, onSaved }: AddTransactionModalProps) {
   const { d, t, locale } = useTranslation();
   const offlineQueue = useOfflineQueue();
   const { refreshAfterSave } = useQuietSync();
@@ -222,11 +224,11 @@ export function AddTransactionModal({ onClose }: AddTransactionModalProps) {
   }, []);
 
   const [type, setType] = useState<'expense' | 'income'>('expense');
-  const [title, setTitle] = useState('');
+  const [title, setTitle] = useState(initialExpense?.title ?? '');
   const [description, setDescription] = useState('');
   const [date, setDate] = useState(todayDateString());
   const [tag, setTag] = useState('');
-  const [amount, setAmount] = useState('');
+  const [amount, setAmount] = useState(initialExpense ? String(initialExpense.amount) : '');
   const [incomeCategory, setIncomeCategory] = useState<'Standard Income' | 'Side Cash'>('Standard Income');
   const [grossPay, setGrossPay] = useState('');
   const [netPay, setNetPay] = useState('');
@@ -474,7 +476,7 @@ export function AddTransactionModal({ onClose }: AddTransactionModalProps) {
       && savedPicks.ask && !quietSyncIsPaused()));
 
   return (
-    <ModalFrame keyboardResize={false} followPan={false} onClose={onClose} busy={saving} labelledBy="add-txn-title" maxWidth={640} cardClassName="pb-shell-addtxn">
+    <ModalFrame keyboardResize={false} followPan={false} onClose={success && !success.queued && onSaved ? onSaved : onClose} busy={saving} labelledBy="add-txn-title" maxWidth={640} cardClassName="pb-shell-addtxn">
       {(close) => (
       <>
         {saving && <LoadingOverlay label={d.addTxn.saving} />}

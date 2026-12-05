@@ -8,6 +8,7 @@ import { useTranslation } from '@/lib/i18n/useTranslation';
 import { SectionHeader } from '@/components/kit/SectionHeader';
 import { SegmentedControl } from '@/components/kit/SegmentedControl';
 import { GoalCard } from './GoalCard';
+import { AddTransactionModal } from '@/components/modals/AddTransactionModal';
 import { GoalModal } from '@/components/modals/GoalModal';
 import { AddGoalTile } from './AddGoalTile';
 import { GoalTimeline } from './GoalTimeline';
@@ -50,6 +51,7 @@ export function GoalsView({ goals, unallocated, onQuietDelete }: { goals: Goal[]
   // empty grid with a remembered timeline while its success is still showing.
   const [adding, setAdding] = useState(false);
   const [picked, setPicked] = useState<View | null>(null);
+  const [recording, setRecording] = useState<Goal | null>(null);
   const [dismissing, setDismissing] = useState<Goal | null>(null);
   const view: View = partner ? 'cards' : picked ?? stored ?? 'cards';
   const choose = (v: View) => {
@@ -84,7 +86,7 @@ export function GoalsView({ goals, unallocated, onQuietDelete }: { goals: Goal[]
       )}
 
       {view === 'timeline' && goals.length > 0 ? (
-        <GoalTimeline goals={goals} today={today} onDismiss={setDismissing} unallocated={unallocated} onQuietDelete={onQuietDelete} />
+        <GoalTimeline goals={goals} today={today} onDismiss={setDismissing} onRecord={setRecording} unallocated={unallocated} onQuietDelete={onQuietDelete} />
       ) : (
         <>
           <div className="goals-grid pb-goals-grid">
@@ -102,13 +104,18 @@ export function GoalsView({ goals, unallocated, onQuietDelete }: { goals: Goal[]
               </h3>
               <div className="goals-grid pb-goals-grid">
                 {reached.map((g, i) => (
-                  <GoalCard key={g.id} goal={g} today={today} index={inProgress.length + i} onDismiss={partner ? undefined : setDismissing} onQuietDelete={onQuietDelete} />
+                  <GoalCard key={g.id} goal={g} today={today} index={inProgress.length + i} onDismiss={partner ? undefined : setDismissing} onRecord={partner ? undefined : setRecording} onQuietDelete={onQuietDelete} />
                 ))}
               </div>
             </>
           )}
         </>
       )}
+      {recording && <AddTransactionModal
+        initialExpense={{ title: recording.name, amount: recording.target }}
+        onClose={() => setRecording(null)}
+        onSaved={() => { setDismissing(recording); setRecording(null); }}
+      />}
       {dismissing && <GoalModal goal={dismissing} dismissReached onQuietDelete={onQuietDelete} onClose={() => setDismissing(null)} />}
       {adding && <GoalModal onClose={() => setAdding(false)} />}
     </section>

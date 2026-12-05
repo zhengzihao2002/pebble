@@ -67,6 +67,22 @@ function endOfMonthAhead(ymd: string, monthsAhead: number): string {
   return `${end.getFullYear()}-${String(end.getMonth() + 1).padStart(2, '0')}-${String(end.getDate()).padStart(2, '0')}`;
 }
 
+/** Include every occurrence through the displayed date. Same-day rows share
+ * a projection because schedules do not prescribe an intraday posting order. */
+export function upcomingTotalsByDate(months: readonly UpcomingMonth[]) {
+  const totals = new Map<string, { income: number; expenses: number }>();
+  let income = 0;
+  let expenses = 0;
+  for (const month of months) {
+    for (const item of month.items) {
+      if (item.kind === 'expense') expenses += Math.abs(item.amount);
+      else income += item.amount;
+      totals.set(item.date, { income, expenses });
+    }
+  }
+  return totals;
+}
+
 export function computeUpcoming(
   rules: readonly RecurringRule[],
   today: string,

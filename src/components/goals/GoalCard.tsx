@@ -24,6 +24,7 @@ interface GoalCardProps {
   /** Stagger index for the entrance. */
   index?: number;
   onDismiss?: (goal: Goal) => void;
+  onRecord?: (goal: Goal) => void;
   onQuietDelete?: (id: string) => void;
 }
 
@@ -37,7 +38,7 @@ interface GoalCardProps {
 // how long until the target date and, while the goal is unfinished, roughly
 // what a month it needs to make it. A reached goal gets a soft wash of its
 // colour and a quiet success chip instead of a dimmed pill.
-export function GoalCard({ goal, today = null, index = 0, onDismiss, unallocated, onQuietDelete }: GoalCardProps) {
+export function GoalCard({ goal, today = null, index = 0, onDismiss, onRecord, unallocated, onQuietDelete }: GoalCardProps) {
   const { d, t, locale } = useTranslation();
   const ux = d.ux.goals;
   const partner = usePartnerView();
@@ -121,6 +122,7 @@ export function GoalCard({ goal, today = null, index = 0, onDismiss, unallocated
       {!partner && (reached ? (
         <div className="pb-goal-complete">
           <span className="pb-goal-done"><Check size={15} aria-hidden="true" />{d.goalCard.goalReached}</span>
+          {onRecord && <button type="button" className="pill" onClick={() => onRecord(goal)}>{d.addTxn.title}</button>}
           {onDismiss && <GoalDismissButton name={goal.name} onClick={() => onDismiss(goal)} />}
         </div>
       ) : (
