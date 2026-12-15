@@ -184,6 +184,7 @@ export const zh: typeof en = {
   },
 
   transfer: {
+    suggestedDestination: '根据从此账户转账的频率和最近记录推荐。',
     title: '转账',
     blurb: '在账户之间转移资金。总额保持不变，只是所在账户发生变化。转账不会出现在报表中。',
     from: '从',

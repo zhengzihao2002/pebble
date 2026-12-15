@@ -23,6 +23,7 @@ import type { Account } from '@/lib/data/mappers';
 import { formatCurrency, todayDateString } from '@/lib/format';
 import { GhostAccountChoice, ghostAccountLabel } from '@/components/shared/GhostAccountChoice';
 import { useTranslation } from '@/lib/i18n/useTranslation';
+import { rememberTransferDestination, suggestTransferDestination } from '@/lib/transferDestinations';
 import { translateActionError } from '@/lib/i18n/actionErrors';
 
 interface TransferModalProps {
@@ -74,7 +75,7 @@ const bigDollarStyle: React.CSSProperties = { position: 'absolute', left: 14, to
 export function TransferModal({ onClose, initialFromId, balances }: TransferModalProps) {
   const { d, t, locale } = useTranslation();
   const { refreshAfterSave } = useQuietSync();
-  const { readReference } = useOfflineQueue();
+  const { readReference, userId } = useOfflineQueue();
 
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [accountError, setAccountError] = useState<string | null>(null);
@@ -82,7 +83,7 @@ export function TransferModal({ onClose, initialFromId, balances }: TransferModa
   // Distinguishes 'none yet loaded' from 'the user has no accounts'.
   const [accountsLoaded, setAccountsLoaded] = useState(false);
   const [fromId, setFromId] = useState('');
-  const [toId, setToId] = useState('');
+  const [pickedDestination, setPickedDestination] = useState<string | null>(null);
   const [amount, setAmount] = useState('');
   const [date, setDate] = useState(todayDateString());
   const [title, setTitle] = useState('');
@@ -116,7 +117,6 @@ export function TransferModal({ onClose, initialFromId, balances }: TransferModa
       const asked = initialFromId ? result.accounts.find((a) => a.id === initialFromId && a.status === 'active' && a.kind !== 'credit') : undefined;
       const preferred = asked ?? usable.find((a) => a.isPreferred);
       setFromId((c) => c || preferred?.id || usable[0]?.id || '');
-      setToId((c) => c || usable.find((a) => a.id !== (preferred?.id ?? usable[0]?.id))?.id || '');
     });
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -141,8 +141,20 @@ export function TransferModal({ onClose, initialFromId, balances }: TransferModa
     [accounts, d, t, showGhost, locale],
   );
   const activeIds = useMemo(() => new Set(accounts.filter((a) => (!a.isGhost || showGhost) && a.kind !== 'credit' && a.status === 'active').map((a) => a.id)), [accounts, showGhost]);
+  const fallbackDestination = accounts.find(a => !a.isGhost && a.id !== fromId && activeIds.has(a.id))?.id
+    ?? [...activeIds].find(id => id !== fromId) ?? '';
+  const suggestedDestination = useMemo(() => pickedDestination === null
+    ? suggestTransferDestination(userId, fromId, activeIds)
+    : undefined, [userId, fromId, activeIds, pickedDestination]);
+  const toId = pickedDestination ?? suggestedDestination ?? fallbackDestination;
+  const showSuggestion = suggestedDestination !== undefined && suggestedDestination !== fallbackDestination;
+  const pickSource = (id: string) => {
+    if (id === fromId) return;
+    setFromId(id);
+    setPickedDestination(null);
+  };
   const sleepingPicked = [fromId, toId].some((id) => id !== '' && !activeIds.has(id));
-  const swap = () => { setFromId(toId); setToId(fromId); };
+  const swap = () => { setFromId(toId); setPickedDestination(fromId || null); };
   const amountNum = amountValidNumber(amount);
   // "Balance $X → $Y" under each side, live from the amount (only when the
   // page supplied balances).
@@ -177,7 +189,10 @@ export function TransferModal({ onClose, initialFromId, balances }: TransferModa
       date,
     });
 
-    if (result.ok) await refreshAfterSave('transaction', { refreshCurrent: deferPageRefresh });
+    if (result.ok) {
+      rememberTransferDestination(userId, fromId, toId);
+      await refreshAfterSave('transaction', { refreshCurrent: deferPageRefresh });
+    }
     setSaving(false);
     if (!result.ok) { setError(translateActionError(d, locale, result)); setErrorKind(result.kind); return; }
     // Below the failure return: the confirmation only ever follows a write the
@@ -226,7 +241,7 @@ export function TransferModal({ onClose, initialFromId, balances }: TransferModa
                   {/* One wrapper for the picker and its balance line: the
                       stacked layout places a block's second child as one row. */}
                   <div className="pb-accounts-transfer-pick">
-                    <SelectField value={fromId} onChange={setFromId} options={options} ariaLabel={d.transfer.from} />
+                    <SelectField value={fromId} onChange={pickSource} options={options} ariaLabel={d.transfer.from} />
                     {balanceLine(fromId, -1)}
                   </div>
                 </div>
@@ -242,7 +257,8 @@ export function TransferModal({ onClose, initialFromId, balances }: TransferModa
                 <div className="pb-transfer-account">
                   <span>{d.transfer.to}</span>
                   <div className="pb-accounts-transfer-pick">
-                    <SelectField value={toId} onChange={setToId} options={options} ariaLabel={d.transfer.to} />
+                    <SelectField value={toId} onChange={setPickedDestination} options={options} ariaLabel={d.transfer.to} />
+                    {showSuggestion && <span role="status" style={{ fontSize: '0.75rem', lineHeight: 1.4 }}>{d.transfer.suggestedDestination}</span>}
                     {balanceLine(toId, 1)}
                   </div>
                 </div>
@@ -258,8 +274,8 @@ export function TransferModal({ onClose, initialFromId, balances }: TransferModa
               {accounts.some(a => a.isGhost) && <div className="pb-span-2"><GhostAccountChoice checked={showGhost} onChange={value => {
                 setShowGhost(value);
                 if (!value) {
-                  if (accounts.find(a => a.id === fromId)?.isGhost) setFromId('');
-                  if (accounts.find(a => a.id === toId)?.isGhost) setToId('');
+                  if (accounts.find(a => a.id === fromId)?.isGhost) pickSource('');
+                  if (accounts.find(a => a.id === toId)?.isGhost) setPickedDestination(null);
                 }
               }} />{[fromId, toId].some(id => accounts.find(a => a.id === id)?.isGhost) && <p style={{ margin: '.35rem 0 0', color: 'var(--ink-soft)', fontSize: '.78rem', lineHeight: 1.45 }}>{Boolean(accounts.find(a => a.id === fromId)?.isGhost) === Boolean(accounts.find(a => a.id === toId)?.isGhost) ? (locale === 'zh' ? '此转账只在幽灵账户之间移动资金，不改变普通账户总余额。' : 'This moves money between ghost accounts and leaves your regular total unchanged.') : (locale === 'zh' ? '此转账会改变计入总额的普通账户余额，但不会计为收入或支出。' : 'This changes your included balance, without counting as income or spending.')}</p>}</div>}
               {accountError && <div className="pb-span-2"><ActionError message={accountError} /></div>}

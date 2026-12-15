@@ -213,6 +213,7 @@ export const en = {
   },
 
   transfer: {
+    suggestedDestination: 'Suggested based on how often and how recently you transferred from this account.',
     title: 'Transfer',
     blurb: 'Move money between your accounts. Your total stays the same — only where it sits changes. Transfers never appear in Reports.',
     from: 'From',
