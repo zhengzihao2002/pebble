@@ -3197,7 +3197,7 @@ type CreditCardPayoffResult = { ok: true; amount: number; remainingBalance: numb
 /** Record an immutable payment and link the selected charges without moving them. */
 async function payCreditCard(
   userId: string,
-  input: { fromAccountId: string; toAccountId: string; transactionIds: string[]; deferPageRefresh?: boolean },
+  input: { fromAccountId: string; toAccountId: string; transactionIds: string[]; paymentDate?: string; deferPageRefresh?: boolean },
 ): Promise<CreditCardPayoffResult> {
   try {
     if (!input || typeof input.fromAccountId !== 'string' || typeof input.toAccountId !== 'string'
@@ -3207,7 +3207,11 @@ async function payCreditCard(
     }
     const { fromAccountId, toAccountId } = input;
     const ids = [...new Set(input.transactionIds)];
-    const date = todayInZone((await resolveUserTimeZone(userId)) ?? FALLBACK_TIME_ZONE);
+    const today = todayInZone((await resolveUserTimeZone(userId)) ?? FALLBACK_TIME_ZONE);
+    const date = input.paymentDate === undefined ? today : input.paymentDate;
+    if (typeof date !== 'string' || !isYmd(date) || date > today) {
+      return fail('Choose a valid payment date on or before today.', 'validation');
+    }
     const receiptId = generateTransId();
     const results = await neonSql.transaction([
       userWriteLockStatement(userId),
@@ -3234,6 +3238,7 @@ async function payCreditCard(
           JOIN accounts a ON e.account_id = a.card_id
           JOIN requested r ON e.id = r.id
           WHERE e.user_id = ${userId}::uuid AND e.credit_card_payoff IS NULL
+            AND e.transaction_date <= ${date}::date
           ORDER BY e.id FOR UPDATE OF e
         ), totals AS MATERIALIZED (
           SELECT a.*,

@@ -15,6 +15,7 @@ import { ActionError } from '@/components/shared/ActionError';
 import type { Account } from '@/lib/data/mappers';
 import type { ExpenseTransaction } from '@/types';
 import { formatCurrency, formatDate } from '@/lib/format';
+import { isYmd } from '@/lib/recurring/occurrences';
 import { descriptionTitle } from '@/lib/transactionDescription';
 import { categoryLabel } from '@/lib/i18n/enumLabels';
 import { useTranslation } from '@/lib/i18n/useTranslation';
@@ -59,6 +60,8 @@ export function PayOffDialog({ card, allAccounts, charges, onClose, outstanding,
     const now = new Date();
     return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
   });
+  const [paymentDate, setPaymentDate] = useState(today);
+  const validPaymentDate = isYmd(paymentDate) && paymentDate <= today;
   const status = useMemo(() => cardStatus(card, charges, today, outstanding), [card, charges, today, outstanding]);
 
   const [showGhost, setShowGhost] = useState(false);
@@ -68,10 +71,12 @@ export function PayOffDialog({ card, allAccounts, charges, onClose, outstanding,
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [allAccounts, showGhost, locale],
   );
-  const list = useMemo(
-    () => charges.filter(c => !c.creditCardPayoff).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0)),
+  const unpaid = useMemo(
+    () => charges.filter(c => !c.creditCardPayoff).sort((a, b) => b.date.localeCompare(a.date)),
     [charges],
   );
+  const list = useMemo(() => unpaid.filter(charge => charge.date <= (validPaymentDate ? paymentDate : today)),
+    [unpaid, validPaymentDate, paymentDate, today]);
 
   // The charges currently due are preselected, so a reminder's amount and the
   // Pay button agree; when nothing is due yet, every charge is.
@@ -107,11 +112,11 @@ export function PayOffDialog({ card, allAccounts, charges, onClose, outstanding,
   // cannot change the line.
   const [success, setSuccess] = useState<{ title: string; body: string } | null>(null);
 
-  const owed = Math.max(0, outstanding ?? list.reduce((s, c) => s + Math.abs(c.amount), 0));
+  const owed = Math.max(0, outstanding ?? unpaid.reduce((s, c) => s + Math.abs(c.amount), 0));
   const picked = list.filter((c) => selected.has(c.id));
   const total = Math.min(owed, picked.reduce((s, c) => s + Math.abs(c.amount), 0));
   const allPicked = list.length > 0 && picked.length === list.length;
-  const canPay = !!sourceAccount && total > 0 && !paying;
+  const canPay = !!sourceAccount && validPaymentDate && total > 0 && !paying;
 
   const toggle = (id: string) => setSelected((prev) => {
     const next = new Set(prev);
@@ -136,12 +141,13 @@ export function PayOffDialog({ card, allAccounts, charges, onClose, outstanding,
       fromAccountId: card.id,
       toAccountId: from,
       transactionIds: picked.map((c) => c.id),
+      paymentDate,
     });
     if (result.ok) await refreshAfterSave('transaction', { refreshCurrent: deferPageRefresh });
     setPaying(false);
     if (!result.ok) { setError(translateActionError(d, locale, result)); setErrorKind(result.kind); return; }
     // Below the failure return: the confirmation follows a confirmed move only.
-    setSuccess({ title: d.accounts.payOffDone, body: t(d.accounts.payOffDoneBody, { amount: formatCurrency(result.amount), account: accountText }) });
+    setSuccess({ title: d.accounts.payOffDone, body: t(d.accounts.payOffDoneBody, { amount: formatCurrency(result.amount), account: accountText, date: formatDate(paymentDate, locale) }) });
   };
 
   const cardLabel = card.last4 ? `${card.name} ····${card.last4}` : card.name;
@@ -159,7 +165,7 @@ export function PayOffDialog({ card, allAccounts, charges, onClose, outstanding,
             </h2>
             <ModalCloseButton onClick={close} disabled={paying} />
           </div>
-          {!success && list.length > 0 && (
+          {!success && unpaid.length > 0 && (
             <p className="pb-money" style={{ margin: '0.35rem 0 0', fontSize: '0.85rem', color: 'var(--ink-soft)' }}>
               {/* No due day means no due date: say what is owed, not a made-up "due the 1st". */}
               {status
@@ -179,7 +185,7 @@ export function PayOffDialog({ card, allAccounts, charges, onClose, outstanding,
             : (locale === 'zh' ? '此操作会将所选交易移至幽灵账户，并将其从支出与余额计算中移除。' : 'This moves the selected charges into a ghost account and removes them from spending and balance calculations.')}</p>}
           {success ? (
             <SaveSuccess title={success.title} body={success.body} onDone={close} />
-          ) : list.length === 0 ? (
+          ) : unpaid.length === 0 ? (
             <p style={{ fontSize: '0.85rem', color: 'var(--ink-soft)', lineHeight: 1.5, margin: 0 }}>{d.accounts.payOffNothing}</p>
           ) : sources.length === 0 ? (
             <p style={{ fontSize: '0.85rem', color: 'var(--ink-soft)', lineHeight: 1.5, margin: 0 }}>{d.accounts.noDestinations}</p>
@@ -190,6 +196,16 @@ export function PayOffDialog({ card, allAccounts, charges, onClose, outstanding,
                 <span>{d.accounts.payOffFrom}</span>
                 <SelectField value={from} onChange={setFrom} options={options} ariaLabel={d.accounts.payOffFrom} />
               </div>
+
+              <label style={{ display: 'grid', gap: '0.35rem', fontSize: '0.8rem', color: 'var(--ink-soft)', marginBottom: '1rem' }}>
+                <span>{d.accounts.payOffDate}</span>
+                <input type="date" value={paymentDate} max={today} required disabled={paying}
+                  onChange={event => { setPaymentDate(event.target.value); setError(null); }}
+                  className="pill" style={{ width: '100%', minHeight: '2.75rem', color: 'var(--ink)' }} />
+              </label>
+              {list.length < unpaid.length && (
+                <p style={{ margin: '0 0 0.75rem', fontSize: '0.8rem', color: 'var(--ink-soft)' }}>{d.accounts.payOffLaterCharges}</p>
+              )}
 
               {/* How much of what is owed this payment clears; moves as boxes are ticked. */}
               <div className="pb-accounts-pay-progress">

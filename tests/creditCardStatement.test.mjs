@@ -227,3 +227,38 @@ test('standalone payoff stays on both account statements after the last linked p
     }
   }
 });
+
+
+test('payoff posts on the reviewed date and only links purchases made by then', async () => {
+  const actions = readFileSync('src/lib/actions/pebble.ts', 'utf8');
+  const ast = parse(actions, { sourceType: 'module', plugins: ['typescript'] });
+  const handler = ast.program.body.find(node => node.type === 'FunctionDeclaration' && node.id?.name === 'payCreditCard');
+  const { code } = transformSync(actions.slice(handler.start, handler.end), { loader: 'ts' });
+  const observed = [];
+  const neonSql = (strings, ...values) => ({ text: strings.join('?'), values });
+  neonSql.transaction = async ([lock, accountLock, payment]) => {
+    assert.equal(lock, 'owner');
+    assert.match(accountLock.text, /FOR UPDATE/);
+    assert.match(payment.text, /e.transaction_date <= \?::date/);
+    assert.match(payment.text, /SELECT \?, \?::uuid, card_id, payer_id, \?::date/);
+    assert.match(payment.text, /'date', r.payment_date/);
+    const dates = payment.values.filter(value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value));
+    assert.equal(dates.length, 2);
+    assert.equal(dates[0], dates[1]);
+    observed.push(dates[0]);
+    return [[], [], [{ amount: '40', remaining_balance: '10' }]];
+  };
+  const pay = new Function('neonSql', 'userWriteLockStatement', 'resolveUserTimeZone', 'FALLBACK_TIME_ZONE', 'todayInZone',
+    'isYmd', 'generateTransId', 'fail', 'handleUnexpected', code + '\nreturn payCreditCard')(
+    neonSql, owner => owner, async () => 'UTC', 'UTC', () => '2026-11-17',
+    value => /^\d{4}-\d{2}-\d{2}$/.test(value), () => 'receipt',
+    (error, kind) => ({ ok: false, error, kind }), (_where, error) => { throw error; },
+  );
+  const input = { fromAccountId: 'credit', toAccountId: 'checking', transactionIds: ['purchase'], deferPageRefresh: true };
+  assert.equal((await pay('owner', { ...input, paymentDate: '2026-10-30' })).ok, true);
+  assert.equal((await pay('owner', input)).ok, true);
+  for (const paymentDate of ['2026-11-18', '', 'invalid', null]) {
+    assert.equal((await pay('owner', { ...input, paymentDate })).ok, false);
+  }
+  assert.deepEqual(observed, ['2026-10-30', '2026-11-17']);
+});
