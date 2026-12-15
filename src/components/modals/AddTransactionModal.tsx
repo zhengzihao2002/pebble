@@ -12,7 +12,7 @@ import { ModalCloseButton } from '@/components/shared/ModalCloseButton';
 import { SaveSuccess } from '@/components/shared/SaveSuccess';
 import { resolveCategoryIcon } from '@/lib/data/icons';
 import type { CategoryItem, Account } from '@/lib/data/mappers';
-import { addTransactionAction, getAllocationSummaryAction, getCategoriesAction, getAccountsAction, getFrequentCategoriesAction } from '@/lib/actions/pebble';
+import { addCardCreditAction, addTransactionAction, getAllocationSummaryAction, getCategoriesAction, getAccountsAction, getFrequentCategoriesAction } from '@/lib/actions/pebble';
 import { Skeleton } from '@/components/kit/Skeleton';
 import { isQuickPicksStale, readQuickPicks, refreshQuickPicks, resolveQuickCategories } from '@/lib/quickPicks';
 import { callAction, callMutation } from '@/lib/actions/callAction';
@@ -232,6 +232,9 @@ export function AddTransactionModal({ onClose, initialExpense, onSaved }: AddTra
   const [incomeCategory, setIncomeCategory] = useState<'Standard Income' | 'Side Cash'>('Standard Income');
   const [grossPay, setGrossPay] = useState('');
   const [netPay, setNetPay] = useState('');
+  const creditAttempt = useRef<{ key: string; id: string } | null>(null);
+  const creditCardSelected = accounts.some(account => account.id === accountId && account.kind === 'credit');
+  const isCardCredit = type === 'expense' && Number(amount) < 0;
 
   // Compares against the STORED literal, never against a label.
   const isSideCashSelected = incomeCategory === 'Side Cash';
@@ -298,6 +301,33 @@ export function AddTransactionModal({ onClose, initialExpense, onSaved }: AddTra
     if (!title.trim()) return;
     setSaving(true);
     setSaveError(null);
+
+    if (isCardCredit) {
+      if (!creditCardSelected || readOffline()) {
+        setSaving(false);
+        setSaveError(creditCardSelected ? d.ux.offline.needsConnection : d.addTxn.cardCreditNeedsCard);
+        setSaveErrorKind(creditCardSelected ? 'network' : 'validation');
+        return;
+      }
+
+      const credit = { accountId, amount: Math.abs(Number(amount)), description: composeDescription(title, description), date };
+      const key = JSON.stringify(credit);
+      if (creditAttempt.current?.key !== key) creditAttempt.current = { key, id: makeClientId() };
+      const deferPageRefresh = quietSyncIsPaused();
+      const result = await callMutation(addCardCreditAction, { ...credit, id: creditAttempt.current.id, deferPageRefresh });
+      if (result.ok) await refreshAfterSave('transaction', { refreshCurrent: deferPageRefresh });
+      setSaving(false);
+      if (!result.ok) {
+        setSaveError(translateActionError(d, locale, result));
+        setSaveErrorKind(result.kind);
+        return;
+      }
+      setSuccess({
+        title: d.addTxn.cardCreditSaved,
+        summary: t(d.addTxn.cardCreditSummary, { amount: formatCurrency(credit.amount), account: accountOptions.find(option => option.value === accountId)?.label ?? '' }),
+      });
+      return;
+    }
 
     // What the server would be sent, built once so the online attempt and the
     // offline queue carry byte-identical values (a transaction saved offline
@@ -393,7 +423,7 @@ export function AddTransactionModal({ onClose, initialExpense, onSaved }: AddTra
     if (!title.trim() || !date || !accountId || saving) return;
 
     if (type === 'expense') {
-      if (!amount || Number(amount) <= 0) return;
+      if (!amount || !Number.isFinite(Number(amount)) || Number(amount) === 0) return;
     } else {
       if (!netPay || Number(netPay) <= 0) return;
       if (netExceedsGross) {
@@ -414,7 +444,7 @@ export function AddTransactionModal({ onClose, initialExpense, onSaved }: AddTra
     //
     // The shortfall prompt is advisory. Skip its extra request when saving
     // from a local snapshot or queuing a transaction offline.
-    if (type === 'expense' && !accounts.find(a => a.id === accountId)?.isGhost && !readOffline() && !quietSyncIsPaused()) {
+    if (type === 'expense' && !isCardCredit && !accounts.find(a => a.id === accountId)?.isGhost && !readOffline() && !quietSyncIsPaused()) {
       setSaving(true);
       setSaveError(null);
       const summary = await callAction(getAllocationSummaryAction);
@@ -557,7 +587,7 @@ export function AddTransactionModal({ onClose, initialExpense, onSaved }: AddTra
                     dollars, and formatCurrency() is pinned to en-US too. */}
                 <span className="font-display" style={bigDollarStyle}>$</span>
                 <AmountInput
-                  value={amount} onValueChange={setAmount} placeholder="0.00" required
+                  value={amount} onValueChange={setAmount} placeholder="0.00" required allowNegative
                   className="font-mono-tab" style={bigAmountStyle}
                 />
               </div>
@@ -643,7 +673,19 @@ export function AddTransactionModal({ onClose, initialExpense, onSaved }: AddTra
             />
           </div>
 
-          {type === 'expense' && quickPending && (
+          {type === 'expense' && (creditCardSelected || isCardCredit) && (
+            <div className="pb-span-2" style={labelStyle}>
+              {creditCardSelected && Number(amount) !== 0 && (
+                <button type="button" className="pill" aria-pressed={isCardCredit}
+                  style={{ alignSelf: 'flex-start' }} onClick={() => setAmount(String(-Number(amount)))}>
+                  {d.addTxn.cardCredit}
+                </button>
+              )}
+              {isCardCredit && <span>{creditCardSelected ? d.addTxn.cardCreditHint : d.addTxn.cardCreditNeedsCard}</span>}
+            </div>
+          )}
+
+          {type === 'expense' && !isCardCredit && quickPending && (
             <div className="pb-span-2 pb-shell-quick" aria-busy="true">
               <span style={{ fontSize: '0.8rem', color: 'var(--ink-soft)' }}>{d.ux.shell.quickCategories}</span>
               <div className="pb-shell-quick-grid" aria-hidden="true">
@@ -652,7 +694,7 @@ export function AddTransactionModal({ onClose, initialExpense, onSaved }: AddTra
             </div>
           )}
 
-          {type === 'expense' && quickCategories.length > 1 && (
+          {type === 'expense' && !isCardCredit && quickCategories.length > 1 && (
             <div className="pb-span-2 pb-shell-quick" role="group" aria-labelledby="add-txn-quick">
               <span id="add-txn-quick" style={{ fontSize: '0.8rem', color: 'var(--ink-soft)' }}>{d.ux.shell.quickCategories}</span>
               <div className="pb-shell-quick-grid">
@@ -676,7 +718,7 @@ export function AddTransactionModal({ onClose, initialExpense, onSaved }: AddTra
             </div>
           )}
 
-          {type === 'expense' && (
+          {type === 'expense' && !isCardCredit && (
             <>
               {/* A div, not a label: <label> forwards clicks to its control, and
                   the dropdown renders inside this block - clicking an option
@@ -776,7 +818,7 @@ export function AddTransactionModal({ onClose, initialExpense, onSaved }: AddTra
               </div>
             ) : (
               <button type="submit" form={FORM_ID} disabled={saving || netExceedsGross} className="btn-primary" style={{ width: '100%', padding: '0.72rem', opacity: saving || netExceedsGross ? 0.6 : 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
-                {saving ? <><Spinner size={14} /> {d.common.saving}</> : d.addTxn.title}
+                {saving ? <><Spinner size={14} /> {d.common.saving}</> : isCardCredit ? d.addTxn.cardCredit : d.addTxn.title}
               </button>
             )}
           </div>

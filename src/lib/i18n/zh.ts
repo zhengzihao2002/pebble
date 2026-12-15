@@ -277,6 +277,11 @@ export const zh: typeof en = {
   },
 
   addTxn: {
+    cardCredit: '信用卡入账抵扣',
+    cardCreditNeedsCard: '负数金额请选择信用卡。',
+    cardCreditHint: '退款或返现可减少信用卡欠款。',
+    cardCreditSaved: '信用卡抵扣已保存',
+    cardCreditSummary: '已向 {account} 入账 {amount}。',
     title: '添加交易',
     saving: '正在保存交易…',
     accountsFailed: '无法加载你的账户。',

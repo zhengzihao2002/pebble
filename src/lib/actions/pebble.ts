@@ -2289,6 +2289,55 @@ async function deleteRecurringRule(
 
 export const addTransactionAction = withSessionUser(addTransaction);
 
+/** Refunds and rewards are standalone positive postings on the card ledger. */
+async function addCardCredit(
+  userId: string,
+  input: { id: string; accountId: string; amount: number; description: string; date: string; deferPageRefresh?: boolean },
+): Promise<ActionResult> {
+  if (!input || !isClientId(input.id) || typeof input.accountId !== 'string'
+    || typeof input.description !== 'string' || !input.description.trim()
+    || !isFiniteNumber(input.amount) || input.amount < 0.01 || input.amount >= 1e10
+    || Math.abs(input.amount * 100 - Math.round(input.amount * 100)) > 0.0001) {
+    return fail('Enter a valid card credit amount and description.', 'validation');
+  }
+  if (typeof input.date !== 'string' || !isYmd(input.date)) {
+    return fail('Date must be in YYYY-MM-DD format.', 'validation', 'validation.dateFormat');
+  }
+  try {
+    const description = input.description.trim();
+    const [, result] = await neonSql.transaction([
+      userWriteLockStatement(userId),
+      neonSql`
+        WITH target AS (
+          SELECT id, name FROM account
+          WHERE user_id = ${userId}::uuid AND id = ${input.accountId} AND kind = 'credit' AND status = 'active'
+          FOR UPDATE
+        ), inserted AS (
+          INSERT INTO balance_adjustment
+            (id, user_id, account_id, description, transaction_date, payment_method, amount)
+          SELECT ${input.id}, ${userId}::uuid, target.id, ${description}, ${input.date}::date, target.name, ${input.amount}
+          FROM target
+          ON CONFLICT (id) DO NOTHING
+          RETURNING id
+        )
+        SELECT id FROM inserted
+        UNION ALL
+        SELECT id FROM balance_adjustment
+        WHERE id = ${input.id} AND user_id = ${userId}::uuid AND account_id = ${input.accountId}
+          AND description = ${description} AND transaction_date = ${input.date}::date
+          AND amount = ${input.amount} AND transfer_group_id IS NULL
+      `,
+    ], { isolationLevel: 'ReadCommitted' });
+    if (!result.length) return fail('Choose an active credit card.', 'validation');
+    if (input.deferPageRefresh !== true) revalidateAll();
+    return { ok: true };
+  } catch (error) {
+    return handleUnexpected('addCardCreditAction', error);
+  }
+}
+
+export const addCardCreditAction = withSessionUser(addCardCredit);
+
 // Carry the current route's data in the action response. Ordinary GETs stay
 // cache-only in Quiet Sync, including navigation and prefetch requests.
 export const refreshQuietViewAction = withSessionUser(async () => {

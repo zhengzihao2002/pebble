@@ -323,6 +323,11 @@ export const en = {
   },
 
   addTxn: {
+    cardCredit: 'Card credit',
+    cardCreditNeedsCard: 'Choose a credit card for a negative amount.',
+    cardCreditHint: 'Refund or cash back that reduces what you owe.',
+    cardCreditSaved: 'Card credit saved',
+    cardCreditSummary: 'Credited {amount} to {account}.',
     title: 'Add transaction',
     saving: 'Saving transaction…',
     accountsFailed: "Couldn't load your accounts.",
